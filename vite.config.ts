@@ -39,7 +39,8 @@ export default defineConfig({
           { src: 'icon-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      // Sans skipWaiting, une nouvelle version attend la fermeture de tous les onglets.
+      workbox: { skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
     }),
   ],
 })

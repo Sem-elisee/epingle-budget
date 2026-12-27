@@ -8,8 +8,10 @@ import './index.css'
 if (location.protocol !== 'app:') {
   registerSW({
     immediate: true,
-    // Nouvelle version : on recharge quand l'app passe en arrière-plan, jamais pendant une saisie.
     onNeedReload() {
+      // Rien n'a encore été touché : on passe tout de suite à la nouvelle version.
+      if (navigator.userActivation?.hasBeenActive === false) return location.reload()
+      // Sinon on attend que l'app passe en arrière-plan, jamais pendant une saisie.
       document.addEventListener('visibilitychange', () => {
         if (document.hidden && !document.querySelector('dialog[open], input:focus')) location.reload()
       })
