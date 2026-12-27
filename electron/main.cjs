@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
+const registerBackups = require('./backups.cjs')
 
 const DIST = path.join(__dirname, '..', 'dist')
 
@@ -12,7 +13,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 860, minWidth: 380, minHeight: 600, show: false,
     title: 'Épingle', backgroundColor: '#ffffff', icon: path.join(DIST, 'icon-512.png'),
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   })
   win.once('ready-to-show', () => win.show())
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -31,6 +32,7 @@ else {
     win.focus()
   })
   app.whenReady().then(() => {
+    registerBackups()
     protocol.handle('app', (req) => {
       const file = path.normalize(path.join(DIST, decodeURIComponent(new URL(req.url).pathname)))
       if (!file.startsWith(DIST + path.sep)) return new Response('Introuvable', { status: 404 })

@@ -9,6 +9,7 @@ const installed = isInstalled()
 
 export function Welcome() {
   const { start, startDemo } = useStore()
+  const [name, setName] = useState('')
   const [currency, setCurrency] = useState('EUR')
   const [income, setIncome] = useState('')
   const [payday, setPayday] = useState('1')
@@ -24,7 +25,7 @@ export function Welcome() {
     if (cents === null || !dayOk) return
     navigator.storage?.persist?.()
     markBackup() // le rappel mensuel part d'aujourd'hui
-    start({ name: '', currency, income: cents, payday: day, picks })
+    start({ name: name.trim(), currency, income: cents, payday: day, picks })
   }
 
   return (
@@ -47,6 +48,9 @@ export function Welcome() {
             })}
           </div>
         </div>
+        <Field label="Ton prénom ou nom" hint="Facultatif. Sert à nommer tes sauvegardes.">
+          <input className="field" maxLength={30} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
         <div className="grid gap-5 sm:grid-cols-3">
           <Field label="Devise">
             <select className="field" value={currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>

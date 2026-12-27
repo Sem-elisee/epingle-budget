@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { archiveGoal, habits, history, parseBackup, postRecurring, spentByCategory, summary, toCsv } from './budget'
 import { addMonths, dayInMonth, validDate } from './dates'
 import { money, parseMoney, toInput } from './format'
+import { backupName, idFromFile } from './backup'
 import { penalty } from './lock'
 import type { Data, Recurring, Tx } from './types'
 
@@ -58,6 +59,19 @@ describe('synthèse', () => {
 
 describe('code', () => {
   it('ralentit les essais répétés', () => expect([1, 4, 5, 6, 30].map(penalty)).toEqual([0, 0, 30_000, 60_000, 900_000]))
+})
+
+describe('nom des sauvegardes', () => {
+  const d = new Date(2026, 11, 28, 0, 34)
+  it('suit le modèle demandé', () => {
+    expect(backupName('Sem', d)).toEqual({ id: 'SEM-save-28/12/2026 00:34', file: 'SEM-save-28-12-2026_00h34.json' })
+    expect(idFromFile('SEM-save-28-12-2026_00h34.json')).toBe('SEM-save-28/12/2026 00:34')
+    expect(idFromFile('SEM-save-28-12-2026_00h34-2.json')).toBe('SEM-save-28/12/2026 00:34 (2)')
+  })
+  it('reste valable avec un nom difficile', () => {
+    expect(backupName('  Élisée / O\'Neil ..\\', d).file).toBe('ELISEE-O-NEIL-save-28-12-2026_00h34.json')
+    expect(backupName('明', d).file).toBe('EPINGLE-save-28-12-2026_00h34.json')
+  })
 })
 
 describe('habitudes', () => {
