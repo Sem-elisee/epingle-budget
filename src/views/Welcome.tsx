@@ -29,7 +29,7 @@ export function Welcome() {
 
   return (
     <main className="mx-auto max-w-3xl px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-16 sm:pt-16">
-      <img src="./icon.svg" alt="" className="mb-6 size-16 rounded-2xl" />
+      <img src="./logo.svg" alt="" className="mb-6 size-16 rounded-2xl" />
       <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-7xl">Ton budget, épinglé au mur</h1>
       <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
       <form noValidate onSubmit={submit} className="mt-10 space-y-8">

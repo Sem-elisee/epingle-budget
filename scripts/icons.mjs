@@ -1,10 +1,11 @@
-// Génère les icônes PNG à partir de public/icon.svg.
+// Génère les icônes PNG à partir de public/logo.svg.
 import { mkdir } from 'node:fs/promises'
 import sharp from 'sharp'
 
-const src = 'public/icon.svg'
+const src = 'public/logo.svg'
 await mkdir('build', { recursive: true })
 await sharp(src).resize(180).png().toFile('public/apple-touch-icon.png')
+await sharp(src).resize(48).png().toFile('public/logo-48.png')
 for (const s of [192, 512]) await sharp(src).resize(s).png().toFile(`public/icon-${s}.png`)
 
 // Icône de bureau : coins arrondis et marge transparente, comme les apps macOS.

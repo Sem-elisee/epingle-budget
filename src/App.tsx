@@ -131,7 +131,7 @@ export function App() {
   return (
     <div className="lg:pl-52">
       <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-52 lg:border-t-0 lg:border-r lg:px-4 lg:py-7">
-        <p className="mb-7 hidden items-center gap-2.5 px-2 font-display text-2xl font-extrabold tracking-tight lg:flex"><img src="./icon.svg" alt="" className="size-10 rounded-xl" />Épingle</p>
+        <p className="mb-7 hidden items-center gap-2.5 px-2 font-display text-2xl font-extrabold tracking-tight lg:flex"><img src="./logo.svg" alt="" className="size-10 rounded-xl" />Épingle</p>
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center lg:flex lg:flex-col lg:items-stretch lg:gap-1">
           {TABS.map(([id, label, Icon], i) => (
             <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}
