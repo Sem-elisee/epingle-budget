@@ -1,0 +1,162 @@
+import { del, get, set } from 'idb-keyval'
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { archiveGoal, postRecurring, uid } from './budget'
+import { addMonths, dayInMonth, monthOf, today } from './dates'
+import type { Category, Data, Goal, Recurring, Scene, Tint, Tx } from './types'
+
+const cat = (id: string, name: string, scene: Scene, tint: Tint, budget = 0, type: Category['type'] = 'expense'): Category =>
+  ({ id, name, scene, tint, budget, type })
+
+/** Part du revenu proposée au départ pour chaque enveloppe. */
+export const STARTERS = [
+  { ...cat('maison', 'Logement', 'maison', 'lilas'), share: 0.3 },
+  { ...cat('courses', 'Courses', 'courses', 'pistache'), share: 0.15 },
+  { ...cat('transport', 'Transport', 'transport', 'ciel'), share: 0.07 },
+  { ...cat('resto', 'Restos et cafés', 'resto', 'orange'), share: 0.06 },
+  { ...cat('loisirs', 'Sorties', 'loisirs', 'rose'), share: 0.05 },
+  { ...cat('sante', 'Santé', 'sante', 'citron'), share: 0.04 },
+  { ...cat('shopping', 'Shopping', 'shopping', 'rose'), share: 0.05 },
+  { ...cat('abos', 'Abonnements', 'abos', 'ciel'), share: 0.03 },
+]
+const FALLBACK = [cat('autre', 'Divers', 'autre', 'citron'), cat('salaire', 'Salaire', 'salaire', 'pistache', 0, 'income'), cat('autres-revenus', 'Autres revenus', 'cadeau', 'orange', 0, 'income')]
+
+const empty: Data = { ready: false, name: '', currency: 'EUR', theme: 'auto', categories: [], txs: [], recurring: [], goals: [] }
+
+/** Arrondit une proposition à un nombre lisible (deux chiffres significatifs). */
+const nice = (cents: number) => {
+  const units = cents / 100
+  if (units < 10) return Math.round(units) * 100
+  const step = 10 ** Math.floor(Math.log10(units) - 1)
+  return Math.round(units / step) * step * 100
+}
+
+/** État du stockage, affiché par l'app quand une lecture ou une écriture échoue. */
+export const useDisk = create<{ saveFailed: boolean; loadFailed: boolean }>()(() => ({ saveFailed: false, loadFailed: false }))
+
+const tabs = 'BroadcastChannel' in globalThis ? new BroadcastChannel('epingle') : null
+
+async function write(key: string, value: string) {
+  try {
+    await set(key, value).catch(() => set(key, value))
+    useDisk.setState({ saveFailed: false })
+    tabs?.postMessage('saved')
+  } catch {
+    useDisk.setState({ saveFailed: true })
+  }
+}
+
+interface Setup { name: string; currency: string; income: number; payday: number; picks: string[] }
+
+interface Store extends Data {
+  start: (s: Setup) => void
+  startDemo: () => void
+  sync: () => void
+  saveTx: (t: Tx) => void
+  removeTx: (id: string) => void
+  addRecurring: (r: Omit<Recurring, 'id' | 'nextMonth'>, from: string) => void
+  removeRecurring: (id: string) => void
+  saveCategory: (c: Category) => void
+  removeCategory: (id: string) => void
+  saveGoal: (g: Goal) => void
+  removeGoal: (id: string, refund: boolean) => void
+  deposit: (goalId: string, amount: number) => void
+  patch: (p: Partial<Data>) => void
+  reset: () => void
+}
+
+const upsert = <T extends { id: string }>(list: T[], item: T) =>
+  list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item]
+
+export const useStore = create<Store>()(
+  persist(
+    (setState, getState) => ({
+      ...empty,
+      start: ({ name, currency, income, payday, picks }) => {
+        const categories = [
+          ...STARTERS.filter((s) => picks.includes(s.id)).map(({ share, ...c }) => ({ ...c, budget: nice(income * share) })),
+          ...FALLBACK,
+        ]
+        const recurring: Recurring[] = income
+          ? [{ id: uid(), type: 'income', amount: income, categoryId: 'salaire', note: 'Revenu du mois', day: payday, nextMonth: monthOf(today()) }]
+          : []
+        setState({ ready: true, name, currency, categories, recurring, txs: [], goals: [] })
+        getState().sync()
+      },
+      startDemo: () => { setState({ ...demo(), ready: true }); getState().sync() },
+      sync: () => {
+        const { recurring, created } = postRecurring(getState().recurring, today())
+        if (created.length) setState((s) => ({ recurring, txs: [...s.txs, ...created] }))
+      },
+      saveTx: (t) => setState((s) => ({ txs: upsert(s.txs, t) })),
+      removeTx: (id) => setState((s) => ({ txs: s.txs.filter((t) => t.id !== id) })),
+      addRecurring: (r, from) => {
+        setState((s) => ({ recurring: [...s.recurring, { ...r, id: uid(), nextMonth: from }] }))
+        getState().sync()
+      },
+      removeRecurring: (id) => setState((s) => ({ recurring: s.recurring.filter((r) => r.id !== id) })),
+      saveCategory: (c) => setState((s) => ({ categories: upsert(s.categories, c) })),
+      removeCategory: (id) => setState((s) => {
+        // Les opérations sont conservées et rangées dans « Divers ».
+        const move = <T extends { categoryId: string }>(x: T) => (x.categoryId === id ? { ...x, categoryId: 'autre' } : x)
+        return { categories: s.categories.filter((c) => c.id !== id), txs: s.txs.map(move), recurring: s.recurring.map(move) }
+      }),
+      saveGoal: (g) => setState((s) => ({ goals: upsert(s.goals, g) })),
+      removeGoal: (id, refund) => setState((s) => ({ goals: archiveGoal(s.goals, id, refund, today()) })),
+      deposit: (goalId, amount) => setState((s) => ({
+        goals: s.goals.map((g) => g.id === goalId ? { ...g, deposits: [...g.deposits, { id: uid(), amount, date: today() }] } : g),
+      })),
+      patch: (p) => setState(p),
+      reset: () => setState({ ...empty }),
+    }),
+    {
+      name: 'epingle',
+      version: 1,
+      onRehydrateStorage: () => (_, error) => { if (error) useDisk.setState({ loadFailed: true }) },
+      storage: createJSONStorage(() => ({
+        getItem: async (k) => (await get<string>(k)) ?? null,
+        setItem: write,
+        removeItem: (k) => del(k),
+      })),
+    },
+  ),
+)
+
+// Un autre onglet a enregistré : on relit pour ne pas écraser ses changements.
+tabs?.addEventListener('message', () => { void useStore.persist.rehydrate() })
+
+function demo(): Omit<Data, 'ready'> {
+  const now = monthOf(today())
+  const budgets: Record<string, number> = { maison: 780, courses: 380, transport: 120, resto: 160, loisirs: 120, sante: 60, shopping: 150, abos: 45 }
+  const txs: Tx[] = []
+  const add = (month: string, day: number, categoryId: string, amount: number, note: string, type: Tx['type'] = 'expense') => {
+    const date = dayInMonth(month, day)
+    if (date <= today()) txs.push({ id: uid(), type, amount: Math.round(amount * 100), categoryId, date, note })
+  }
+  for (let i = 5; i >= 0; i--) {
+    const m = addMonths(now, -i)
+    const k = [1.05, 0.9, 1.12, 0.96, 1.2, 1][5 - i]
+    if (i) {
+      add(m, 1, 'salaire', 2350, 'Salaire', 'income'); add(m, 3, 'maison', 745, 'Loyer'); add(m, 8, 'abos', 13.99, 'Films en streaming')
+      add(m, 28, 'abos', 19.99, 'Forfait mobile')
+    }
+    if (i === 3 || i === 1) add(m, 14, 'autres-revenus', 180, 'Vente vélo et livres', 'income')
+    add(m, 2, 'courses', 62.4 * k, 'Marché du samedi'); add(m, 6, 'courses', 48.15 * k, 'Primeur et boulanger')
+    add(m, 11, 'courses', 71.8 * k, 'Courses de la semaine'); add(m, 18, 'courses', 54.3 * k, 'Courses de la semaine'); add(m, 24, 'courses', 39.9 * k, 'Marché')
+    add(m, 1, 'transport', 62, 'Pass du mois'); add(m, 13, 'transport', 24.6 * k, 'Train du week-end')
+    add(m, 5, 'resto', 28.5 * k, 'Ramen avec Inès'); add(m, 12, 'resto', 42 * k, 'Anniversaire de Malik'); add(m, 19, 'resto', 36.8 * k, 'Brunch'); add(m, 23, 'resto', 44 * k, 'Dîner en ville')
+    add(m, 9, 'loisirs', 24 * k, 'Cinéma'); add(m, 20, 'loisirs', 38 * k, 'Concert')
+    add(m, 15, 'sante', 27.5, 'Pharmacie'); add(m, 16, 'shopping', 69 * k, 'Baskets'); add(m, 22, 'shopping', 41 * k, 'Lampe de bureau')
+  }
+  const r = (type: Tx['type'], amount: number, categoryId: string, note: string, day: number): Recurring => ({ id: uid(), type, amount, categoryId, note, day, nextMonth: now })
+  const dep = (back: number, amount: number) => ({ id: uid(), amount, date: `${addMonths(now, -back)}-01` })
+  return {
+    name: '', currency: 'EUR', theme: 'auto', txs,
+    categories: [...STARTERS.map(({ share: _, ...c }) => ({ ...c, budget: budgets[c.id] * 100 })), ...FALLBACK],
+    recurring: [r('income', 235000, 'salaire', 'Salaire', 1), r('expense', 74500, 'maison', 'Loyer', 3), r('expense', 1399, 'abos', 'Films en streaming', 8), r('expense', 1999, 'abos', 'Forfait mobile', 28)],
+    goals: [
+      { id: uid(), name: 'Dix jours à Lisbonne', target: 140000, scene: 'voyage', tint: 'ciel', deadline: `${addMonths(now, 6)}-01`, deposits: [dep(4, 20000), dep(2, 25000), dep(1, 25000), dep(0, 15000)] },
+      { id: uid(), name: 'Matelas de sécurité', target: 300000, scene: 'salaire', tint: 'pistache', deposits: [dep(5, 60000), dep(3, 40000), dep(0, 10000)] },
+    ],
+  }
+}

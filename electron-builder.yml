@@ -1,0 +1,21 @@
+appId: app.epingle.budget
+productName: Epingle
+directories: { output: release }
+files: [dist/**, electron/**, package.json, '!node_modules/**']
+electronLanguages: [fr, en-US, en]
+win:
+  icon: build/icon.png
+  target: nsis
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Epingle-Installation-${version}.${ext}
+mac:
+  icon: build/icon.png
+  category: public.app-category.finance
+  identity: '-' # signature locale gratuite, sans compte développeur Apple
+  hardenedRuntime: false
+  target:
+    - { target: dmg, arch: [universal] }
+dmg:
+  artifactName: Epingle-Mac-${version}.${ext}

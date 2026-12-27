@@ -1,0 +1,68 @@
+import { useState, type FormEvent } from 'react'
+import { Art } from '../components/Art'
+import { Field } from '../components/ui'
+import { isInstalled } from '../lib/files'
+import { CURRENCIES, parseMoney } from '../lib/format'
+import { STARTERS, useStore } from '../lib/store'
+
+const installed = isInstalled()
+
+export function Welcome() {
+  const { start, startDemo } = useStore()
+  const [currency, setCurrency] = useState('EUR')
+  const [income, setIncome] = useState('')
+  const [payday, setPayday] = useState('1')
+  const [picks, setPicks] = useState(['maison', 'courses', 'transport', 'resto', 'loisirs', 'abos'])
+  const [tried, setTried] = useState(false)
+  const cents = income.trim() ? parseMoney(income, currency) : 0
+  const day = Number(payday)
+  const dayOk = Number.isInteger(day) && day >= 1 && day <= 31
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setTried(true)
+    if (cents === null || !dayOk) return
+    navigator.storage?.persist?.()
+    start({ name: '', currency, income: cents, payday: day, picks })
+  }
+
+  return (
+    <main className="mx-auto max-w-3xl px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-16 sm:pt-16">
+      <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-7xl">Ton budget, épinglé au mur</h1>
+      <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
+      <form noValidate onSubmit={submit} className="mt-10 space-y-8">
+        <div>
+          <h2 className="mb-3 text-xl font-bold">Choisis tes premières épingles</h2>
+          <div role="group" aria-label="Budgets de départ" className="grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4">
+            {STARTERS.map((s) => {
+              const on = picks.includes(s.id)
+              return (
+                <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicks(on ? picks.filter((p) => p !== s.id) : [...picks, s.id])} className="text-left">
+                  <span className={`relative block aspect-[5/6] overflow-hidden rounded-3xl ${on ? 'ring-3 ring-ink ring-offset-3 ring-offset-page' : 'opacity-45'}`}><Art scene={s.scene} tint={s.tint} /></span>
+                  <span className="mt-2 block text-sm font-semibold">{s.name}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-3">
+          <Field label="Devise">
+            <select className="field" value={currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>
+          </Field>
+          <Field label="Revenu par mois" hint="Sert à proposer tes plafonds." error={tried && cents === null ? 'Saisis un nombre, par exemple 1800.' : undefined}>
+            <input className="field tnum" inputMode="decimal" autoComplete="off" value={income} onChange={(e) => setIncome(e.target.value)} />
+          </Field>
+          <Field label="Reçu le" hint="Jour du mois" error={tried && !dayOk ? 'Entre 1 et 31.' : undefined}>
+            <input className="field tnum" inputMode="numeric" value={payday} onChange={(e) => setPayday(e.target.value)} />
+          </Field>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-main px-7">Créer mon tableau</button>
+          <button type="button" className="btn btn-quiet" onClick={startDemo}>Voir un exemple rempli</button>
+        </div>
+        {!installed && <p className="max-w-xl rounded-2xl bg-field p-4 text-sm"><strong>Sur iPhone ou Mac, installe l’app avant de commencer.</strong> Dans Safari : Partager, puis « Sur l’écran d’accueil » (iPhone) ou Fichier, puis « Ajouter au Dock » (Mac). L’app installée a son propre espace : ce que tu saisis ici n’y apparaîtra pas.</p>}
+        <p className="text-sm text-soft">Tout reste sur cet appareil. Pas de compte, pas de pub.</p>
+      </form>
+    </main>
+  )
+}

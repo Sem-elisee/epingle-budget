@@ -1,0 +1,29 @@
+# Fabrique le .dmg (Mac) et les .exe (Windows). Se lance à la main dans l'onglet Actions, ou avec un tag v*.
+name: Applications de bureau
+on:
+  push: { tags: ['v*'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, cible: mac }
+          - { os: windows-latest, cible: win }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dist:${{ matrix.cible }}
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Epingle-${{ matrix.cible }}
+          path: |
+            release/*.dmg
+            release/*.exe
