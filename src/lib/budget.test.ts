@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { archiveGoal, habits, history, parseBackup, postRecurring, spentByCategory, summary, toCsv } from './budget'
 import { addMonths, dayInMonth, validDate } from './dates'
 import { money, parseMoney, toInput } from './format'
+import { penalty } from './lock'
 import type { Data, Recurring, Tx } from './types'
 
 const tx = (p: Partial<Tx>): Tx => ({ id: 'x', type: 'expense', amount: 1000, categoryId: 'a', date: '2026-02-10', note: '', ...p })
@@ -53,6 +54,10 @@ describe('synthèse', () => {
     expect(spentByCategory(txs, '2026-02')).toEqual({ a: 1500 })
     expect(history(txs, '2026-02', 2)).toEqual([{ month: '2026-01', income: 0, expense: 1000 }, { month: '2026-02', income: 1000, expense: 1500 }])
   })
+})
+
+describe('code', () => {
+  it('ralentit les essais répétés', () => expect([1, 4, 5, 6, 30].map(penalty)).toEqual([0, 0, 30_000, 60_000, 900_000]))
 })
 
 describe('habitudes', () => {

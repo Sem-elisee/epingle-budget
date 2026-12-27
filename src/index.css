@@ -73,6 +73,8 @@ dialog.sheet::backdrop { background: rgb(28 10 36 / .55); }
 
 /* L'action principale reste sous le pouce, même quand le formulaire défile. */
 .sheet-actions { position: sticky; bottom: 0; z-index: 1; margin-inline: -1.5rem; padding: .75rem 1.5rem max(.75rem, env(safe-area-inset-bottom)); background: var(--raised); }
+@keyframes shake { 25% { transform: translateX(-8px); } 50% { transform: translateX(7px); } 75% { transform: translateX(-4px); } }
+.shake { animation: shake .3s; }
 .toast { transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
 @starting-style { .toast { transform: translateY(16px); opacity: 0; } }
 

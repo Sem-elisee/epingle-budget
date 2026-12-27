@@ -4,6 +4,9 @@ import { LevelArt } from '../components/Art'
 import type { SheetState } from '../components/forms'
 import { saved, spentByCategory, summary, upcoming } from '../lib/budget'
 import { addMonths, dayInMonth, monthLabel, monthName, monthOf, shortDate, today } from '../lib/dates'
+import { backupIsOld } from '../lib/files'
+import { useLock } from '../lib/lock'
+import { PinSheet } from '../components/Pin'
 import { money } from '../lib/format'
 import { useStore } from '../lib/store'
 
@@ -47,6 +50,33 @@ function Masonry({ pins }: { pins: Pin[] }) {
   )
 }
 
+const PIN_HINT = 'epingle-conseil-code'
+
+/** Un seul conseil à la fois : d'abord le code, puis la sauvegarde. */
+function Hint({ many }: { many: boolean }) {
+  const enabled = useLock((s) => s.enabled)
+  const [seen, setSeen] = useState(() => !!localStorage.getItem(PIN_HINT))
+  const [later, setLater] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const box = 'mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl bg-field py-3 pr-3 pl-5'
+  if (creating) return <PinSheet mode="create" onClose={() => setCreating(false)} />
+  if (!enabled && !seen) return (
+    <div className={box}>
+      <p className="min-w-48 flex-1 font-medium">Protège tes comptes avec un code à 4 chiffres.</p>
+      <button className="btn" onClick={() => { localStorage.setItem(PIN_HINT, '1'); setSeen(true) }}>Non merci</button>
+      <button className="btn bg-ink text-page" onClick={() => setCreating(true)}>Créer un code</button>
+    </div>
+  )
+  if (many && !later && backupIsOld()) return (
+    <div className={box}>
+      <p className="min-w-48 flex-1 font-medium">Pense à faire une sauvegarde : si l’appareil est perdu, tes comptes aussi.</p>
+      <button className="btn" onClick={() => setLater(true)}>Plus tard</button>
+      <a className="btn bg-ink text-page" href="#reglages">Aller à la sauvegarde</a>
+    </div>
+  )
+  return null
+}
+
 export function Board({ month, setMonth, open }: { month: string; setMonth: (m: string) => void; open: (s: SheetState) => void }) {
   const data = useStore()
   const { currency } = data
@@ -64,7 +94,8 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
     return {
       key: c.id, h, node: (
         <button className="block w-full text-left" onClick={() => open({ kind: 'envelope', id: c.id, month })}>
-          <span className="relative block overflow-hidden rounded-3xl" style={{ aspectRatio: `1 / ${h}` }}><LevelArt level={c.budget ? left / c.budget : 1} scene={c.scene} tint={c.tint} /></span>
+          <span className="relative block overflow-hidden rounded-3xl" style={{ aspectRatio: `1 / ${h}` }}><LevelArt level={c.budget ? left / c.budget : 1} scene={c.scene} tint={c.tint} />
+            {c.budget > 0 && left < 0 && <span className="absolute top-3 left-3 rounded-full bg-white px-3 py-1 text-sm font-bold text-[#b3201b]">Dépassé</span>}</span>
           <span className="mt-2.5 block px-1 leading-snug font-semibold">{c.name}</span>
           <span className={`tnum block px-1 text-sm ${c.budget && left < 0 ? 'font-semibold text-alert' : 'text-soft'}`}>
             {!c.budget ? `${m(used)} dépensés` : left < 0 ? `Dépassé de ${m(-left)}` : `Reste ${m(left)} sur ${m(c.budget)}`}
@@ -140,6 +171,7 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
           {facts.map(([k, v]) => <div key={k}><dt className="text-sm text-soft">{k}</dt><dd className="tnum font-semibold">{m(v)}</dd></div>)}
         </dl>
       </header>
+      <Hint many={data.txs.length > 20} />
       <Masonry pins={pins} />
     </>
   )

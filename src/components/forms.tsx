@@ -6,7 +6,7 @@ import { money, parseMoney, toInput } from '../lib/format'
 import { shrinkPhoto } from '../lib/files'
 import { useStore } from '../lib/store'
 import { withUndo } from '../lib/toast'
-import type { Category, Goal, Tx, TxType } from '../lib/types'
+import type { Category, Goal, Recurring, Tx, TxType } from '../lib/types'
 import { Art, LevelArt } from './Art'
 import { DangerButton, Field, LookPicker, Segmented, Sheet } from './ui'
 
@@ -306,23 +306,58 @@ function GoalView({ id, open, close }: Nav & { id: string }) {
   )
 }
 
+function RecurringForm({ item, close }: { item: Recurring; close: () => void }) {
+  const { currency, saveRecurring } = useStore()
+  const [note, setNote] = useState(item.note)
+  const [amount, setAmount] = useState(toInput(item.amount))
+  const [day, setDay] = useState(String(item.day))
+  const [tried, setTried] = useState(false)
+  const cents = parseMoney(amount, currency)
+  const dayOk = /^([1-9]|[12]\d|3[01])$/.test(day.trim())
+  return (
+    <Sheet title="Modifier la répétition" onClose={close} dirty={note !== item.note || amount !== toInput(item.amount) || day !== String(item.day)}>
+      <form noValidate className="space-y-5" onSubmit={(e) => {
+        e.preventDefault()
+        setTried(true)
+        if (!cents || !dayOk) return
+        withUndo(() => saveRecurring({ ...item, note: note.trim(), amount: cents, day: Number(day) }), 'Répétition mise à jour.')
+        close()
+      }}>
+        <Field label={`Montant (${currency})`} hint="Vaut pour les prochaines fois. Les opérations déjà passées ne changent pas." error={tried && !cents ? 'Saisis un montant supérieur à zéro.' : undefined}>
+          <input className="field tnum" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label="Jour du mois" error={tried && !dayOk ? 'Entre 1 et 31.' : undefined}><input className="field tnum" inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+        <Field label="Note"><input className="field" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+        <div className="sheet-actions"><button className="btn btn-main w-full">Enregistrer</button></div>
+      </form>
+    </Sheet>
+  )
+}
+
 export function RecurringList() {
+  const [editing, setEditing] = useState<Recurring | null>(null)
   const { recurring, categories, currency, removeRecurring } = useStore()
   if (!recurring.length) return <p className="text-soft">Aucune pour l’instant. Coche « Répéter chaque mois » en ajoutant une opération.</p>
   return (
+    <>
     <ul className="divide-y divide-line">
       {[...recurring].sort((a, b) => a.day - b.day).map((r) => {
         const name = r.note || categories.find((c) => c.id === r.categoryId)?.name || 'Opération'
         return (
           <li key={r.id} className="flex items-center gap-3 py-2">
+            <button className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditing(r)}>
             <Repeat size={18} className="shrink-0 text-soft" />
             <span className="min-w-0 flex-1"><span className="block truncate font-medium">{name}</span><span className="text-sm text-soft">Le {r.day === 1 ? '1er' : r.day} du mois</span></span>
             <span className="tnum font-semibold">{money(r.type === 'income' ? r.amount : -r.amount, currency, { sign: true })}</span>
+            <Pencil size={16} className="shrink-0 text-soft" aria-label="Modifier" />
+            </button>
             <StopButton name={name} onConfirm={() => withUndo(() => removeRecurring(r.id), `${name} ne se répétera plus.`)} />
           </li>
         )
       })}
     </ul>
+    {editing && <RecurringForm item={editing} close={() => setEditing(null)} />}
+    </>
   )
 }
 

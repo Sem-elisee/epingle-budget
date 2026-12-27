@@ -1,8 +1,10 @@
-import { ChartColumn, LayoutDashboard, List, Plus, Settings as Cog } from 'lucide-react'
+import { ChartColumn, LayoutDashboard, List, Lock, Plus, Settings as Cog } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { LockScreen } from './components/Pin'
 import { Toaster } from './components/Toaster'
 import { Sheets, type SheetState } from './components/forms'
 import { addMonths, monthOf, today } from './lib/dates'
+import { loadLock, lockNow, useLock } from './lib/lock'
 import { useDisk, useStore } from './lib/store'
 import { Board } from './views/Board'
 import { Journal } from './views/Journal'
@@ -32,8 +34,33 @@ function useTheme() {
   }, [theme])
 }
 
+/** Reverrouille après une minute en arrière-plan ou cinq minutes sans activité. */
+function useAutoLock(on: boolean) {
+  useEffect(() => {
+    if (!on) return
+    let seen = Date.now()
+    let hiddenAt = document.hidden ? seen : 0
+    const active = () => { seen = Date.now() }
+    const check = () => {
+      if (document.hidden) { hiddenAt ||= Date.now(); return }
+      if ((hiddenAt && Date.now() - hiddenAt > 60_000) || Date.now() - seen > 300_000) lockNow()
+      hiddenAt = 0
+    }
+    const events = ['pointerdown', 'keydown', 'scroll'] as const
+    events.forEach((e) => addEventListener(e, active, { passive: true }))
+    document.addEventListener('visibilitychange', check)
+    const timer = setInterval(check, 15_000)
+    return () => {
+      events.forEach((e) => removeEventListener(e, active))
+      document.removeEventListener('visibilitychange', check)
+      clearInterval(timer)
+    }
+  }, [on])
+}
+
 export function App() {
   useTheme()
+  const { status, enabled } = useLock()
   const disk = useDisk()
   const [loaded, setLoaded] = useState(useStore.persist.hasHydrated())
   const ready = useStore((s) => s.ready)
@@ -42,6 +69,10 @@ export function App() {
   const [sheet, setSheet] = useState<SheetState>(null)
   const close = useCallback(() => setSheet(null), [])
 
+  useAutoLock(enabled && status === 'open')
+  useEffect(() => { void loadLock() }, [])
+  // Rien de la saisie en cours ne réapparaît après un verrouillage.
+  useEffect(() => { if (status === 'locked') setSheet(null) }, [status])
   useEffect(() => useStore.persist.onFinishHydration(() => setLoaded(true)), [])
   useEffect(() => { if (useStore.persist.hasHydrated()) setLoaded(true) }, [])
   useEffect(() => {
@@ -67,13 +98,14 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (!loaded || !ready) return
+    if (!loaded || !ready || status !== 'open') return
     const f = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || el.closest('input, select, textarea') || document.querySelector('dialog[open]')) return
       const now = monthOf(today())
       const tabKey = TABS[Number(e.key) - 1]
       if (e.key.toLowerCase() === 'n') setSheet({ kind: 'tx' })
+      else if (e.key.toLowerCase() === 'l') lockNow()
       else if (tabKey) location.hash = tabKey[0]
       else if (e.key === 'ArrowLeft') setMonth((m) => addMonths(m, -1))
       else if (e.key === 'ArrowRight') setMonth((m) => (m < now ? addMonths(m, 1) : m))
@@ -83,22 +115,23 @@ export function App() {
     }
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
-  }, [loaded, ready])
+  }, [loaded, ready, status])
 
-  if (disk.loadFailed && !loaded) return (
+  if (disk.loadFailed && (!loaded || status === 'loading')) return (
     <main className="mx-auto max-w-lg px-5 py-20">
       <h1 className="text-3xl font-extrabold">Tes données ne s’ouvrent pas</h1>
       <p className="mt-3 text-soft">Le stockage de l’appareil n’a pas répondu. Rien n’a été effacé.</p>
       <button className="btn btn-main mt-6" onClick={() => location.reload()}>Réessayer</button>
     </main>
   )
-  if (!loaded) return null
+  if (!loaded || status === 'loading') return null
+  if (status === 'locked') return <LockScreen />
   if (!ready) return <Welcome />
 
   return (
     <div className="lg:pl-52">
       <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-52 lg:border-t-0 lg:border-r lg:px-4 lg:py-7">
-        <p className="mb-7 hidden px-3 font-display text-2xl font-extrabold tracking-tight lg:block">Épingle</p>
+        <p className="mb-7 hidden items-center gap-2.5 px-2 font-display text-2xl font-extrabold tracking-tight lg:flex"><img src="./icon.svg" alt="" className="size-10 rounded-xl" />Épingle</p>
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center lg:flex lg:flex-col lg:items-stretch lg:gap-1">
           {TABS.map(([id, label, Icon], i) => (
             <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}
@@ -109,6 +142,7 @@ export function App() {
           <button className="btn btn-main order-2 mx-auto size-13 p-0! lg:order-none lg:mx-0 lg:mt-5 lg:h-12 lg:w-full" aria-label="Ajouter une opération" title="Ajouter (N)" onClick={() => setSheet({ kind: 'tx' })}>
             <Plus size={24} /><span className="hidden lg:inline">Ajouter</span>
           </button>
+          {enabled && <button className="btn btn-quiet mt-1 hidden lg:flex" title="Verrouiller (L)" onClick={lockNow}><Lock size={18} />Verrouiller</button>}
         </div>
       </nav>
       <main className="mx-auto max-w-7xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-32 sm:px-8 lg:px-12 lg:pt-10 lg:pb-16">

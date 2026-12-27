@@ -1,11 +1,13 @@
-import { Download, FileSpreadsheet, Upload } from 'lucide-react'
+import { Download, FileSpreadsheet, Lock, Upload } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { PinSheet } from '../components/Pin'
 import { RecurringList } from '../components/forms'
 import { DangerButton, Field, Segmented } from '../components/ui'
 import { parseBackup, toCsv } from '../lib/budget'
 import { today } from '../lib/dates'
-import { exportFile, isInstalled } from '../lib/files'
+import { exportFile, isInstalled, markBackup } from '../lib/files'
 import { CURRENCIES } from '../lib/format'
+import { clearPin, lockNow, useLock } from '../lib/lock'
 import { useStore } from '../lib/store'
 import type { Data } from '../lib/types'
 
@@ -15,13 +17,16 @@ const Block = ({ title, children }: { title: string; children: ReactNode }) => (
 
 export function Settings() {
   const s = useStore()
+  const { enabled } = useLock()
+  const [pin, setPinMode] = useState<'create' | 'change' | 'remove' | null>(null)
   const [pending, setPending] = useState<Omit<Data, 'ready'> | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const installed = isInstalled()
 
-  const backup = () => {
+  const backup = async () => {
     const { name, currency, theme, categories, txs, recurring, goals } = s
-    return exportFile(`epingle-${today()}.json`, JSON.stringify({ app: 'epingle', version: 1, name, currency, theme, categories, txs, recurring, goals }), 'application/json')
+    const ok = await exportFile(`epingle-${today()}.json`, JSON.stringify({ app: 'epingle', version: 1, name, currency, theme, categories, txs, recurring, goals }), 'application/json')
+    if (ok) markBackup()
   }
 
   return (
@@ -37,9 +42,22 @@ export function Settings() {
           </Field>
         </div>
       </Block>
+      <Block title="Code d’accès">
+        <p className="mb-4 text-soft">{enabled ? 'Ton code est demandé à l’ouverture, après une minute en arrière-plan ou cinq minutes sans activité.' : 'Quatre chiffres demandés à l’ouverture, pour que personne ne lise tes comptes à ta place.'}</p>
+        <div className="flex flex-wrap gap-2">
+          {enabled ? (
+            <>
+              <button className="btn btn-quiet" onClick={lockNow}><Lock size={18} />Verrouiller</button>
+              <button className="btn btn-quiet" onClick={() => setPinMode('change')}>Changer le code</button>
+              <button className="btn btn-danger" onClick={() => setPinMode('remove')}>Retirer le code</button>
+            </>
+          ) : <button className="btn btn-main" onClick={() => setPinMode('create')}><Lock size={18} />Créer un code</button>}
+        </div>
+        {pin && <PinSheet mode={pin} onClose={() => setPinMode(null)} />}
+      </Block>
       <Block title="Opérations répétées chaque mois"><RecurringList /></Block>
       <Block title="Sauvegarde">
-        <p className="mb-4 text-soft">Tes données restent sur cet appareil, sans compte ni serveur. Enregistre une sauvegarde de temps en temps, ou pour passer d’un appareil à l’autre.</p>
+        <p className="mb-4 text-soft">Tes données restent sur cet appareil, sans compte ni serveur. Le fichier de sauvegarde n’est pas protégé par ton code. Enregistre-en une de temps en temps, ou pour passer d’un appareil à l’autre.</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-quiet" onClick={backup}><Download size={18} />Sauvegarder</button>
           <label className="btn btn-quiet cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-brand"><Upload size={18} />Restaurer
@@ -65,7 +83,7 @@ export function Settings() {
       {matchMedia('(pointer: fine)').matches && (
         <Block title="Raccourcis clavier">
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-2.5">
-            {[['N', 'Ajouter une opération'], ['1 à 4', 'Changer d’écran'], ['← →', 'Changer de mois'], ['/', 'Rechercher'], ['Échap', 'Fermer une fenêtre']].map(([k, v]) => (
+            {[['N', 'Ajouter une opération'], ['1 à 4', 'Changer d’écran'], ['← →', 'Changer de mois'], ['/', 'Rechercher'], ...(enabled ? [['L', 'Verrouiller']] : []), ['Échap', 'Fermer une fenêtre']].map(([k, v]) => (
               <div key={k} className="contents"><dt><kbd className="rounded-lg bg-field px-2.5 py-1 font-sans text-sm font-semibold">{k}</kbd></dt><dd>{v}</dd></div>
             ))}
           </dl>
@@ -82,7 +100,7 @@ export function Settings() {
       )}
       <Block title="Repartir de zéro">
         <p className="mb-2 text-soft">Efface toutes les opérations, tous les budgets et toutes les envies de cet appareil.</p>
-        <div className="-ml-5"><DangerButton onConfirm={() => { s.reset(); location.hash = '' }}>Tout effacer</DangerButton></div>
+        <div className="-ml-5"><DangerButton onConfirm={() => { s.reset(); void clearPin(); location.hash = '' }}>Tout effacer</DangerButton></div>
       </Block>
     </div>
   )

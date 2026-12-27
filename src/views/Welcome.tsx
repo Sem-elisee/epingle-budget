@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Art } from '../components/Art'
 import { Field } from '../components/ui'
-import { isInstalled } from '../lib/files'
+import { isInstalled, markBackup } from '../lib/files'
 import { CURRENCIES, parseMoney } from '../lib/format'
 import { STARTERS, useStore } from '../lib/store'
 
@@ -23,11 +23,13 @@ export function Welcome() {
     setTried(true)
     if (cents === null || !dayOk) return
     navigator.storage?.persist?.()
+    markBackup() // le rappel mensuel part d'aujourd'hui
     start({ name: '', currency, income: cents, payday: day, picks })
   }
 
   return (
     <main className="mx-auto max-w-3xl px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-16 sm:pt-16">
+      <img src="./icon.svg" alt="" className="mb-6 size-16 rounded-2xl" />
       <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-7xl">Ton budget, épinglé au mur</h1>
       <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
       <form noValidate onSubmit={submit} className="mt-10 space-y-8">
@@ -58,7 +60,7 @@ export function Welcome() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-main px-7">Créer mon tableau</button>
-          <button type="button" className="btn btn-quiet" onClick={startDemo}>Voir un exemple rempli</button>
+          <button type="button" className="btn btn-quiet" onClick={() => { markBackup(); startDemo() }}>Voir un exemple rempli</button>
         </div>
         {!installed && <p className="max-w-xl rounded-2xl bg-field p-4 text-sm"><strong>Sur iPhone ou Mac, installe l’app avant de commencer.</strong> Dans Safari : Partager, puis « Sur l’écran d’accueil » (iPhone) ou Fichier, puis « Ajouter au Dock » (Mac). L’app installée a son propre espace : ce que tu saisis ici n’y apparaîtra pas.</p>}
         <p className="text-sm text-soft">Tout reste sur cet appareil. Pas de compte, pas de pub.</p>

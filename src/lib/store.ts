@@ -55,6 +55,7 @@ interface Store extends Data {
   saveTx: (t: Tx) => void
   removeTx: (id: string) => void
   addRecurring: (r: Omit<Recurring, 'id' | 'nextMonth'>, from: string) => void
+  saveRecurring: (r: Recurring) => void
   removeRecurring: (id: string) => void
   saveCategory: (c: Category) => void
   removeCategory: (id: string) => void
@@ -94,6 +95,7 @@ export const useStore = create<Store>()(
         setState((s) => ({ recurring: [...s.recurring, { ...r, id: uid(), nextMonth: from }] }))
         getState().sync()
       },
+      saveRecurring: (r) => { setState((s) => ({ recurring: upsert(s.recurring, r) })); getState().sync() },
       removeRecurring: (id) => setState((s) => ({ recurring: s.recurring.filter((r) => r.id !== id) })),
       saveCategory: (c) => setState((s) => ({ categories: upsert(s.categories, c) })),
       removeCategory: (id) => setState((s) => {
