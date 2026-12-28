@@ -20,18 +20,19 @@
       @media (pointer: coarse) and (max-device-width: 599px), (pointer: coarse) and (max-device-height: 499px) {
         #ouverture {
           position: fixed; inset: 0; z-index: 100; min-height: 100dvh; display: grid; place-items: center; overflow: hidden;
-          background: #17315c; font-size: min(17.5vw, 24vh, 5rem); line-height: 1; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+          font-size: min(17.5vw, 24vh, 5rem); line-height: 1; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
           /* Secours si ouverture.js manque ; sinon c'est lui qui lance le fondu. */
           animation: ouverture-fondu .2s ease-in-out 1.86s both;
         }
-        [data-ouverture='visible'] #ouverture { animation: none; }
+        #ouverture::before { content: ''; position: absolute; inset: 0; background: #17315c; }
+        [data-ouverture='visible'] #ouverture, [data-ouverture='vol'] #ouverture, [data-ouverture='pose'] #ouverture { animation: none; }
         [data-ouverture='sort'] #ouverture { animation: ouverture-fondu .2s ease-in-out both; }
         [data-ouverture='passee'] #ouverture { animation: ouverture-fondu .12s ease-in-out both; }
         /* Le logo s'éteint avant le fond, pour ne pas se mêler à l'app qui transparaît. */
         [data-ouverture='sort'] #ouverture > div { animation: ouverture-fondu .1s ease-out both; }
         [data-ouverture='passee'] #ouverture > div { animation: ouverture-fondu .06s ease-out both; }
         [data-ouverture='finie'] #ouverture { display: none; }
-        #ouverture > div { display: flex; align-items: center; gap: .22em; }
+        #ouverture > div { position: relative; display: flex; align-items: center; gap: .22em; }
         #ouverture svg { display: block; overflow: visible; }
         #ouverture > div > svg { animation: ouverture-place .42s cubic-bezier(.4, 0, .1, 1) calc(.62s - var(--passe, 0s)) both; }
         #ouverture g path { fill: none; stroke-dasharray: 1 2; animation: ouverture-trace .42s cubic-bezier(.35, 0, .5, 1) calc(.04s - var(--passe, 0s)) both; }
@@ -39,11 +40,26 @@
         #ouverture .part path { animation-duration: .16s; animation-timing-function: ease-out; animation-delay: calc(.43s - var(--passe, 0s)); }
         #ouverture p { display: flex; margin: 0; fill: #fff; }
         #ouverture p svg { animation: ouverture-lettre .42s cubic-bezier(.3, 1.6, .5, 1) calc(.9s + var(--i) * .08s - var(--passe, 0s)) both; }
+        /* « vol » : le logo rejoint celui de l'app ([data-logo]). Le carré, de la couleur du fond, apparaît quand le fond s'efface. */
+        #ouverture .carre { display: none; }
+        [data-ouverture='vol'] #ouverture .carre, [data-ouverture='pose'] #ouverture .carre { display: inline; }
+        [data-ouverture='vol'] #ouverture::before { animation: ouverture-fondu .3s ease-in-out .06s both; }
+        [data-ouverture='vol'] #ouverture p { animation: ouverture-fondu .1s ease-out both; }
+        [data-ouverture='vol'] #ouverture > div > svg { transform-origin: 0 0; animation: ouverture-vol .46s cubic-bezier(.35, .1, .1, 1) both; }
+        [data-ouverture='vol'] #ouverture .lisere { animation: ouverture-lisere .3s ease-in .1s both; }
+        /* Le vrai logo se cache pendant le vol ; cette animation a une fin, il revient donc même si le script s'arrête. */
+        [data-ouverture='vol'] [data-logo] { animation: ouverture-cache .7s; }
+        /* « pose » : le vrai logo est dessous, celui qui a volé s'éteint dessus. Un écart de mise en page reste discret. */
+        [data-ouverture='pose'] #ouverture::before, [data-ouverture='pose'] #ouverture p, [data-ouverture='pose'] #ouverture .lisere { opacity: 0; }
+        [data-ouverture='pose'] #ouverture > div > svg { transform-origin: 0 0; transform: var(--vol); animation: ouverture-fondu .08s linear both; }
       }
       @keyframes ouverture-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
       @keyframes ouverture-detache { from { transform: translate(-32px, 32px); } }
       @keyframes ouverture-place { from { transform: translateX(1.713em) scale(1.35); } }
       @keyframes ouverture-lettre { from { transform: translateY(.62em); opacity: 0; } 45% { opacity: 1; } }
+      @keyframes ouverture-vol { to { transform: var(--vol); } }
+      @keyframes ouverture-lisere { from { opacity: 0; } }
+      @keyframes ouverture-cache { from, to { opacity: 0; } }
       @keyframes ouverture-fondu { to { opacity: 0; visibility: hidden; } }
       /* !important : index.css coupe toutes les animations dans ce mode, et l'écran resterait. */
       @media (prefers-reduced-motion: reduce) {
@@ -63,6 +79,7 @@
       <div>
         <!-- Même dessin que logo.svg, en traits épais pour pouvoir le tracer. -->
         <svg width=".95em" height=".95em" viewBox="96 72 344 344">
+          <rect class="carre" width="512" height="512" fill="#17315C" /><rect class="carre lisere" fill="none" stroke="#FFF" stroke-opacity=".25" />
           <g><path pathLength="1" stroke="#FFC533" stroke-width="160" d="M336 256A80 80 0 1 1 256 176" /><path pathLength="1" stroke="#E9A21C" stroke-width="16" d="M372 256A116 116 0 1 1 256 140" /></g>
           <g class="part"><path pathLength="1" stroke="#FFF" stroke-width="152" d="M288 148A76 76 0 0 1 364 224" /></g>
         </svg>

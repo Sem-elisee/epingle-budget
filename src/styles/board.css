@@ -1,5 +1,11 @@
 /* Styles propres à : board */
 
+/* Le logo prend de la place : les flèches se rapprochent du mois, sans perdre leurs 44 px. */
+@media (max-width: 1023px) {
+  .board-top .icon-btn:first-child { margin-right: -.625rem; }
+  .board-top .icon-btn:nth-of-type(2) { margin-left: -.625rem; }
+}
+
 /* La grande épingle : le paysage est calé en bas à droite, le nuage flotte en haut à gauche. */
 .board-month { container-type: inline-size; min-height: 14.5rem; padding: 2.25rem .75rem 4.25rem; }
 .board-cloud { position: relative; isolation: isolate; width: fit-content; min-width: 13rem; max-width: 100%; padding: .5rem 1.75rem 1rem; border-radius: 2.75rem; background: #fff; color: var(--paper-ink); }

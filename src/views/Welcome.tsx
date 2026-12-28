@@ -32,7 +32,7 @@ export function Welcome() {
   return (
     <main className="mx-auto max-w-3xl px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-16 sm:px-8 sm:pt-12 lg:grid lg:max-w-7xl lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 xl:gap-x-20">
       <div>
-      <img src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 mb-5 size-14 rounded-2xl" />
+      <img data-logo src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 mb-5 size-14 rounded-2xl" />
       <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-6xl xl:text-7xl">Ton budget, épinglé au mur</h1>
       <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
       </div>

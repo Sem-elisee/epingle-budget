@@ -170,9 +170,11 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
   return (
     <>
       <header className="mb-6">
-        <div className="mb-2 -ml-3 flex items-center justify-between gap-2 sm:mb-4">
+        <div className="board-top mb-2 flex items-start sm:mb-4 lg:-ml-3">
+          {/* Sur grand écran, le logo est dans la barre latérale. L'écran d'ouverture vient se poser sur data-logo. */}
+          <img data-logo src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 my-1.5 size-8 shrink-0 rounded-[.6rem] min-[360px]:my-0.5 min-[360px]:mr-1 min-[360px]:size-10 min-[360px]:rounded-xl lg:hidden" />
           <MonthNav month={month} setMonth={setMonth} />
-          <a href="#reglages" aria-label="Ton profil" className="shrink-0 rounded-full lg:hidden"><Avatar src={data.avatar} name={data.name} className="size-11 text-lg" /></a>
+          <a href="#reglages" aria-label="Ton profil" className="ml-auto shrink-0 rounded-full lg:hidden"><Avatar src={data.avatar} name={data.name} className="size-11 text-lg" /></a>
         </div>
         <div className={`grid gap-3 sm:gap-5 ${due.length ? 'lg:grid-cols-[minmax(0,1fr)_17rem]' : ''}`}>
           <div className="board-month relative overflow-hidden rounded-[1.75rem] sm:rounded-[2.25rem]">
