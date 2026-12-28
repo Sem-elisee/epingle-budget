@@ -62,3 +62,50 @@
   [aria-current=page] > .panels-tab-icon { background: var(--ink); color: var(--page); }
 }
 @media (min-width: 1024px) { .panels-tab-icon { width: auto; height: auto; } }
+
+/* Clavier du téléphone ouvert (ui.tsx) : la feuille tient au-dessus de lui, le bouton d'action aussi. */
+dialog.panels-kb {
+  top: auto !important; bottom: var(--kb) !important; margin: 0 auto !important; scroll-padding-block: .5rem 5rem;
+  max-height: calc(var(--seen) - max(.5rem, env(safe-area-inset-top))) !important;
+}
+.panels-kb .sheet-actions { padding-block: .5rem !important; }
+.panels-kb :is(.panels-sheet, .panels-main, .panels-fields) { max-height: inherit; }
+@media (max-width: 899.9px), (max-height: 559.9px) {
+  .panels-kb .panels-art { display: none; }
+  /* Opération : type, montant, budgets et bouton tiennent dans ce qui reste. La croix rejoint la ligne du type. */
+  .panels-kb.panels-split .panels-head { z-index: 2; height: 0; padding-block: 0 !important; }
+  .panels-kb.panels-split .panels-head > span { display: none; }
+  .panels-kb.panels-split .panels-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .panels-kb.panels-split .panels-head .icon-btn { position: absolute; top: .7rem; right: 1.25rem; }
+  .panels-kb .panels-stage { grid-template-columns: minmax(0, 1fr) 4rem; gap: .5rem 1rem; padding-block: .5rem .75rem; }
+  .panels-kb .panels-stage > [role=group] { margin-right: 2.75rem; }
+  .panels-kb .panels-pin { aspect-ratio: 1; border-width: 3px; border-radius: 1rem; }
+  .panels-kb .panels-pin-empty { border-width: 2px; }
+  .panels-kb .panels-amount input { font-size: clamp(1.4rem, calc(165cqi / var(--n)), 2.5rem); }
+  .panels-kb .panels-preview { min-height: 1.25rem !important; margin-top: .375rem !important; }
+  .panels-kb .panels-fields { padding-top: .75rem; }
+  .panels-kb-short .panels-amount span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .panels-kb-short .panels-stage { grid-template-columns: minmax(0, 1fr); }
+  .panels-kb-short :is(.panels-pin, .panels-pin-empty) { display: none; }
+  .panels-kb-short:not(.panels-tinted) .panels-preview { display: none; }
+  .panels-kb-short .panels-stage { padding-bottom: .5rem; }
+  .panels-kb-short .panels-fields { padding-top: .5rem; }
+  .panels-kb-short .panels-cats > p { margin-bottom: .25rem; line-height: 1.2; }
+}
+
+/* Code : tout le pavé visible sans défiler, sur petit téléphone comme en paysage. */
+@media (max-height: 680px) {
+  .panels-lock { padding-block: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-bottom)) !important; }
+  .panels-lock > img { width: 3rem !important; height: 3rem !important; margin-bottom: .5rem !important; border-radius: 1rem !important; }
+  .panels-lock > h1 { margin-bottom: .5rem !important; font-size: 1.5rem !important; }
+  .panels-pad [role=img] { margin-block: .75rem !important; }
+  .panels-pad [role=alert] { min-height: 2.5rem !important; }
+  .panels-keys { gap: .5rem !important; }
+  .panels-keys button { width: 3.75rem !important; height: 3.75rem !important; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .panels-pad { display: grid !important; grid-template-columns: 1fr 1fr !important; align-items: center !important; gap: 1.5rem !important; max-width: 30rem !important; }
+  .panels-keys button { width: 3.25rem !important; height: 3.25rem !important; }
+  .panels-lock { max-width: 34rem !important; padding-block: .5rem !important; }
+  .panels-lock > button { margin-top: 0 !important; }
+}

@@ -1,8 +1,9 @@
-import { useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { Art } from '../components/Art'
 import { history, spentByCategory } from '../lib/budget'
 import { addMonths, monthLabel, monthName, monthOf, monthShort, today } from '../lib/dates'
-import { compact, money } from '../lib/format'
+import { compact, money, tone } from '../lib/format'
+import { showOperations } from '../lib/journal'
 import { useStore } from '../lib/store'
 import type { SheetState } from '../components/forms'
 import { TINTS } from '../lib/tints'
@@ -58,6 +59,7 @@ const monthIndex = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5,
 export function Trends({ month, setMonth, open }: { month: string; setMonth: (m: string) => void; open: (s: SheetState) => void }) {
   const { txs, categories, currency } = useStore()
   const [focus, setFocus] = useState<number | null>(null)
+  const listed = useRef<HTMLUListElement>(null)
   // Plus haute quand la colonne est étroite : téléphone, et petit écran à deux colonnes.
   const ratio = useMedia('(min-width: 640px) and (max-width: 1023px), (min-width: 1280px)') ? 1.3 : 0.95
   const wide = useMedia('(min-width: 1024px)')
@@ -84,8 +86,16 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
   const nth = lastDay === 1 ? '1er' : lastDay
   const then = current ? `au ${nth} ${monthName(addMonths(month, -1))}` : `en ${monthName(addMonths(month, -1))}`
   const [spent, was] = [add(nowCut), add(before)]
+  const ofPrev = addMonths(month, -1)
   const headline = `${current ? `Au ${nth} ${monthName(month)}` : `En ${monthName(month)}`}, tu as dépensé ${m(spent)}${
     !was ? '' : spent === was ? `, autant qu’${then}` : `, ${m(Math.abs(spent - was))} de ${spent > was ? 'plus' : 'moins'} qu’${then}`}.`
+  // Ce qui explique l'écart : le budget qui a le plus bougé dans le même sens que le total, même s'il n'a plus aucune dépense.
+  const diffOf = (c: Category) => (nowCut[c.id] ?? 0) - (before[c.id] ?? 0)
+  const mover = categories.reduce<Category | undefined>((a, c) => (diffOf(c) * (spent - was) > 0 && Math.abs(diffOf(c)) > (a ? Math.abs(diffOf(a)) : 0) ? c : a), undefined)
+  const reason = !was ? `Aucune dépense ${then}${current ? '' : ` ${ofPrev.slice(0, 4)}`} : rien à comparer.`
+    : mover ? `Surtout ${mover.name} : ${!before[mover.id] ? `${m(nowCut[mover.id])}, rien ${then}` : !nowCut[mover.id] ? `rien, contre ${m(before[mover.id])} ${then}` : `${m(Math.abs(diffOf(mover)))} de ${diffOf(mover) > 0 ? 'plus' : 'moins'}`}.` : ''
+  // Budgets sans dépense cette fois : sans eux, les écarts de la liste n'expliquent pas celui du total.
+  const gone = was ? categories.filter((c) => !now[c.id] && before[c.id]).sort((a, b) => before[b.id] - before[a.id]) : []
 
   const tiles = toTiles(rows, now, total)
   const others = rows.filter((c) => !tiles.some((t) => t.cat === c))
@@ -99,8 +109,9 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
       </header>
       {empty ? <p className="py-10 text-lg">{txs.length ? 'Aucune opération sur ces six mois.' : 'Ajoute quelques opérations : tes tendances apparaîtront ici.'}</p> : (
         <>
-          <p className="mb-9 max-w-3xl font-display text-2xl leading-snug font-semibold text-balance lg:mb-11 lg:text-3xl">{headline}</p>
-          <div className="grid gap-12 lg:grid-cols-[5fr_6fr] lg:gap-8 xl:gap-14">
+          <p className="max-w-3xl font-display text-2xl leading-snug font-semibold text-balance lg:text-3xl">{headline}</p>
+          {reason && <p className="mt-2 max-w-3xl text-lg text-soft">{reason}</p>}
+          <div className="mt-9 grid gap-12 lg:mt-11 lg:grid-cols-[5fr_6fr] lg:gap-8 xl:gap-14">
             <MonthLine month={month} txs={txs} categories={categories} currency={currency} />
             <section aria-labelledby="t-cat" className="min-w-0">
               <h2 id="t-cat" className="text-xl font-bold">Où part l’argent en {monthName(month)}</h2>
@@ -110,7 +121,8 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
                     const text = (
                       <span className="lists-tag">
                         <span className="lists-label">{c?.name ?? 'Le reste'}</span>
-                        <span className="lists-value">{m(value)}</span>
+                        {/* Pièce étroite : montant abrégé plutôt que coupé. */}
+                        <span className={`lists-value ${m(value).length > 11 ? 'lists-long' : m(value).length > 7 ? 'lists-mid' : ''}`}><span>{m(value)}</span><span aria-hidden="true">{compact(value)}</span></span>
                         {!c && <span className="lists-more">{others.length} catégories</span>}
                       </span>
                     )
@@ -121,9 +133,13 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
                             <span className="lists-art"><Art scene={c.scene} tint={c.tint} /></span>{text}
                           </button>
                         ) : (
-                          <div className="lists-tile lists-rest">
+                          <button className="lists-tile lists-rest" onClick={() => {
+                            const el = listed.current?.children[tiles.length - 1]?.querySelector('button')
+                            el?.scrollIntoView({ block: 'center' })
+                            el?.focus()
+                          }}>
                             <span className="lists-minis">{others.slice(0, 4).map((o) => <span key={o.id}><Art scene={o.scene} tint={o.tint} /></span>)}</span>{text}
-                          </div>
+                          </button>
                         )}
                       </div>
                     )
@@ -132,16 +148,17 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
               )}
             </section>
           </div>
-          <ul aria-labelledby="t-cat" className="mt-6 grid gap-x-14 gap-y-1 lg:mt-10 lg:grid-cols-2">
-            {rows.map((c) => {
-              const diff = (nowCut[c.id] ?? 0) - (before[c.id] ?? 0)
-              const part = Math.round((now[c.id] / total) * 100)
+          {was > 0 && rows.length > 0 && <p className="mt-6 text-sm text-soft lg:mt-10">Part du mois, puis écart avec {current ? `le ${nth} ${monthName(ofPrev)}` : monthName(ofPrev)}</p>}
+          <ul ref={listed} aria-labelledby="t-cat" className={`grid gap-x-14 gap-y-1 lg:grid-cols-2 ${was > 0 && rows.length > 0 ? 'mt-2' : 'mt-6 lg:mt-10'}`}>
+            {[...rows, ...gone].map((c) => {
+              const diff = diffOf(c)
+              const part = Math.round(((now[c.id] ?? 0) / total) * 100)
               return (
                 <li key={c.id} className="min-w-0"><button className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3.5 rounded-2xl p-2 text-left hover:bg-field" onClick={() => open({ kind: 'envelope', id: c.id, month })}>
                   <span className="relative size-11 shrink-0 overflow-hidden rounded-xl"><Art scene={c.scene} tint={c.tint} /></span>
                   <span className="min-w-0 flex-1 leading-snug">
-                    <span className="flex justify-between gap-3 font-semibold"><span className="truncate">{c.name}</span><span className="tnum shrink-0">{m(now[c.id])}</span></span>
-                    <span className="tnum block text-sm text-soft">{part || 'Moins de 1'} %, {diff === 0 ? (current ? `comme ${then}` : 'comme le mois d’avant') : `${m(Math.abs(diff))} de ${diff > 0 ? 'plus' : 'moins'} ${current ? `qu’${then}` : 'que le mois d’avant'}`}</span>
+                    <span className="flex justify-between gap-3 font-semibold"><span className="truncate">{c.name}</span><span className="tnum shrink-0">{m(now[c.id] ?? 0)}</span></span>
+                    <span className="tnum block text-sm text-soft">{!now[c.id] ? `Rien ce mois-ci, ${m(before[c.id])} ${then}` : <>{part || 'Moins de 1'} %{!was ? ' de tes dépenses' : !before[c.id] ? `, rien ${then}` : diff === 0 ? ', sans changement' : `, ${m(Math.abs(diff))} de ${diff > 0 ? 'plus' : 'moins'}`}</>}</span>
                   </span>
                 </button></li>
               )
@@ -156,6 +173,7 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
               <span key={l} className="tnum flex items-center gap-2"><span className={`size-3 rounded-sm ${bg}`} />{l}<strong>{m(v)}</strong></span>
             ))}
           </div>
+          <p className="tnum mt-1 text-sm text-soft">Revenus moins dépenses : <span className={`font-semibold ${tone(f.income - f.expense)}`}>{money(f.income - f.expense, currency, { sign: true })}</span></p>
           <div className="relative mt-6 mb-8 h-60 pl-12 lg:h-72" onPointerLeave={() => setFocus(null)}>
             <div className="relative h-full">
               {scale.map((t) => (
@@ -177,6 +195,7 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
               </div>
             </div>
           </div>
+          <button className="btn btn-quiet self-start text-sm" onClick={() => showOperations()}>Voir les opérations {/^[ao]/.test(monthName(month)) ? 'd’' : 'de '}{monthName(month)}</button>
           </div>
           <details className="text-sm lg:self-end" open={wide}>
             <summary className="py-3 font-semibold">Voir les chiffres</summary>

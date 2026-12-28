@@ -1,7 +1,13 @@
+import { today } from './dates'
+
 export const isInstalled = () => matchMedia('(display-mode: standalone)').matches || location.protocol === 'app:'
 
 const BACKUP_KEY = 'epingle-derniere-sauvegarde'
 export const markBackup = () => localStorage.setItem(BACKUP_KEY, String(Date.now()))
+/** Jour de la dernière sauvegarde vraiment faite ici ; markBackup sert aussi à repousser le rappel. */
+const DONE_KEY = 'epingle-sauvegarde-faite'
+export const noteBackup = () => { markBackup(); localStorage.setItem(DONE_KEY, today()) }
+export const lastBackup = () => localStorage.getItem(DONE_KEY)
 export const backupIsOld = () => Date.now() - Number(localStorage.getItem(BACKUP_KEY) ?? 0) > 30 * 86_400_000
 
 /** Réduit une photo à 900 px pour que l'app et ses sauvegardes restent légères. */

@@ -1,5 +1,5 @@
 import { UserRound, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SCENES, TINTS } from '../lib/tints'
 import type { Scene, Tint } from '../lib/types'
 import { Art } from './Art'
@@ -7,21 +7,47 @@ import { Art } from './Art'
 /** `art` : image en tête, ou à gauche sur grand écran. `split` : le contenu fournit sa propre scène, teintée par `tint`. */
 export function Sheet({ title, onClose, children, art, split = false, tint, dirty = false }: { title: string; onClose: () => void; children: ReactNode; art?: ReactNode; split?: boolean; tint?: Tint; dirty?: boolean }) {
   const [asking, setAsking] = useState(false)
+  const [kb, setKb] = useState('')
   const leave = () => (dirty ? setAsking(true) : onClose())
   // Sur téléphone, on ferme en tirant l'en-tête vers le bas.
   const drag = useRef<number | null>(null)
   const pull = (dy: number) => { ref.current!.style.transform = dy > 0 ? `translateY(${dy}px)` : '' }
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
+  // Avant l'affichage, dans le même geste que le toucher : sinon l'iPhone n'ouvre pas le clavier.
+  useLayoutEffect(() => {
     const el = ref.current!
     if (!el.open) el.showModal()
+    el.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = overflow; el.close() }
   }, [])
+  // Sur iPhone, le clavier recouvre la page sans la réduire : la feuille se cale dans la partie visible.
+  useEffect(() => {
+    const vv = window.visualViewport, el = ref.current!
+    if (!vv) return
+    const fit = () => {
+      const hidden = vv.scale > 1.05 ? 0 : Math.round(innerHeight - vv.height)
+      // Un téléphone couché manque autant de hauteur qu'un clavier ouvert.
+      const up = hidden > 120 || innerHeight < 480
+      setKb(!up ? '' : vv.height < 380 ? 'panels-kb panels-kb-short' : 'panels-kb')
+      el.style.setProperty('--kb', `${Math.max(0, Math.round(hidden - vv.offsetTop))}px`)
+      el.style.setProperty('--seen', `${Math.round(vv.height)}px`)
+    }
+    fit()
+    vv.addEventListener('resize', fit)
+    vv.addEventListener('scroll', fit)
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit) }
+  }, [])
+  useEffect(() => {
+    const el = ref.current!, field = kb && el.querySelector('input:focus, select:focus')
+    if (!field) return
+    if (field.closest('.panels-stage')) el.scrollTop = 0
+    else field.scrollIntoView({ block: 'nearest' })
+  }, [kb])
   return (
-    <dialog ref={ref} className={`sheet ${art || split ? 'panels-wide' : ''} ${split ? 'panels-split' : ''} ${tint ? 'panels-tinted' : ''}`} aria-labelledby={id}
+    <dialog ref={ref} className={`sheet ${art || split ? 'panels-wide' : ''} ${split ? 'panels-split' : ''} ${tint ? 'panels-tinted' : ''} ${kb}`} aria-labelledby={id}
       onCancel={(e) => {
         // L'annulation du sélecteur de photo remonte jusqu'ici : elle ne doit pas fermer la feuille.
         if (e.target !== e.currentTarget) return

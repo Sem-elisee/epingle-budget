@@ -5,8 +5,14 @@ import { Field } from '../components/ui'
 import { isInstalled, markBackup } from '../lib/files'
 import { CURRENCIES, parseMoney } from '../lib/format'
 import { STARTERS, useStore } from '../lib/store'
+import { markExample } from './Board'
 
 const installed = isInstalled()
+
+/** En haut sur téléphone, pour être lu avant de remplir ; sous le bouton sur grand écran. */
+const InstallTip = ({ className }: { className: string }) => (
+  <p className={`max-w-xl rounded-2xl bg-field p-4 text-sm ${className}`}><strong>Sur iPhone ou Mac, installe l’app avant de commencer.</strong> Dans Safari : Partager, puis « Sur l’écran d’accueil » (iPhone) ou Fichier, puis « Ajouter au Dock » (Mac). L’app installée a son propre espace : ce que tu saisis ici n’y apparaîtra pas.</p>
+)
 
 export function Welcome() {
   const { start, startDemo } = useStore()
@@ -35,6 +41,7 @@ export function Welcome() {
       <img data-logo src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 mb-5 size-14 rounded-2xl" />
       <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-6xl xl:text-7xl">Ton budget, épinglé au mur</h1>
       <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
+      {!installed && <InstallTip className="mt-5 lg:hidden" />}
       </div>
       <form noValidate onSubmit={submit} className="mt-9 space-y-8 lg:contents">
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -62,7 +69,7 @@ export function Welcome() {
           <Field label="Devise">
             <select className="field" value={currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>
           </Field>
-          <Field label="Revenu par mois" hint="Sert à proposer tes plafonds." error={tried && cents === null ? 'Saisis un nombre, par exemple 1800.' : undefined}>
+          <Field label="Revenu par mois" hint="Facultatif. Sert à proposer tes plafonds." error={tried && cents === null ? 'Saisis un nombre, par exemple 1800.' : undefined}>
             <input className="field tnum" inputMode="decimal" autoComplete="off" value={income} onChange={(e) => setIncome(e.target.value)} />
           </Field>
           <Field label="Reçu le" hint="Jour du mois" error={tried && !dayOk ? 'Entre 1 et 31.' : undefined}>
@@ -71,9 +78,9 @@ export function Welcome() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-main px-7">Créer mon tableau</button>
-          <button type="button" className="btn btn-quiet" onClick={() => { markBackup(); startDemo() }}>Voir un exemple rempli</button>
+          <button type="button" className="btn btn-quiet" onClick={() => { markBackup(); startDemo(); markExample() }}>Voir un exemple rempli</button>
         </div>
-        {!installed && <p className="max-w-xl rounded-2xl bg-field p-4 text-sm"><strong>Sur iPhone ou Mac, installe l’app avant de commencer.</strong> Dans Safari : Partager, puis « Sur l’écran d’accueil » (iPhone) ou Fichier, puis « Ajouter au Dock » (Mac). L’app installée a son propre espace : ce que tu saisis ici n’y apparaîtra pas.</p>}
+        {!installed && <InstallTip className="max-lg:hidden" />}
         <p className="text-sm text-soft">Tout reste sur cet appareil. Pas de compte, pas de pub.</p>
         </div>
       </form>

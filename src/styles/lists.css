@@ -20,6 +20,18 @@
 .lists-row > .lists-day[scope='rowgroup'] + td::before { border-radius: 14px 0 0 14px; }
 .lists-row > td:last-child::before { border-radius: 0 14px 14px 0; }
 
+/* Au téléphone, le jour reste visible pendant qu'on parcourt ses opérations. */
+.lists-date { position: sticky; top: env(safe-area-inset-top); z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding-block: .6rem .25rem; background: var(--page); }
+.lists-date + ul button { scroll-margin-top: 3.5rem; }
+[data-day] { scroll-margin-top: env(safe-area-inset-top); }
+tbody[data-day] { scroll-margin-top: 3.5rem; }
+/* Jour demandé depuis un graphique : signalé un instant, utile quand le bas de page l'empêche de monter en haut. */
+.lists-target .lists-date h2, .lists-target .lists-day > div > span:first-child { animation: lists-mark 2.4s ease-out; }
+@keyframes lists-mark { 0%, 60% { box-shadow: 0 0 0 .35rem var(--field); background: var(--field); border-radius: .25rem; } }
+
+/* Le bouton « Effacer » de l'app remplace celui du navigateur, trop petit pour le doigt. */
+.lists-search::-webkit-search-cancel-button { display: none; }
+
 /* Graphique : le mois choisi en pleine couleur, les autres en retrait. */
 .lists-bar { width: 40%; max-width: 1.5rem; border-radius: 4px 4px 0 0; }
 .lists-bar-in { background: color-mix(in oklab, var(--in) 45%, var(--page)); }
@@ -39,6 +51,9 @@ button.lists-tile:hover { box-shadow: 0 0 0 3px var(--ink); }
 .lists-tag { display: block; padding: .5rem .75rem .65rem; line-height: 1.2; }
 .lists-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; font-weight: 700; overflow-wrap: anywhere; }
 .lists-value { display: block; white-space: nowrap; font-size: .875rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lists-value > :last-child { display: none; }
+@container (max-width: 132px) { .lists-long > :first-child { position: absolute; opacity: 0; } .lists-long > :last-child { display: inline; } }
+@container (max-width: 92px) { .lists-mid > :first-child { position: absolute; opacity: 0; } .lists-mid > :last-child { display: inline; } }
 .lists-rest { justify-content: flex-end; background: var(--field); color: var(--ink); }
 .lists-more { display: block; font-size: .8125rem; }
 .lists-minis { display: none; flex: 1; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: .75rem .75rem 0; }

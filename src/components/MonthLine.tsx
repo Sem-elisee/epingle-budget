@@ -1,6 +1,7 @@
-import { useState, type PointerEvent } from 'react'
+import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { addMonths, dayInMonth, daysInMonth, monthLabel, monthName, monthOf, shortDate, today } from '../lib/dates'
 import { compact, money } from '../lib/format'
+import { showOperations } from '../lib/journal'
 import type { Category, Tx } from '../lib/types'
 
 /** Graduations rondes : 0, pas, 2 × pas… */
@@ -13,10 +14,18 @@ export function ticks(max: number) {
 
 /** Dépenses cumulées, jour après jour, face au mois d'avant. */
 export function MonthLine({ month, txs, categories, currency }: { month: string; txs: Tx[]; categories: Category[]; currency: string }) {
+  // Jour choisi (clic, doigt, clavier), et jour survolé à la souris : quitter le graphique rend le jour choisi.
   const [picked, setPicked] = useState<{ month: string; day: number } | null>(null)
+  const [hover, setHover] = useState<number | null>(null)
+  const undo = useRef(picked)
   const m = (n: number) => money(n, currency)
   const prev = addMonths(month, -1)
-  const of = (mo: string, day: number) => txs.filter((t) => t.type === 'expense' && monthOf(t.date) === mo && Number(t.date.slice(8)) === day)
+  const byDate = useMemo(() => {
+    const map = new Map<string, Tx[]>()
+    for (const t of txs) if (t.type === 'expense') map.get(t.date)?.push(t) ?? map.set(t.date, [t])
+    return map
+  }, [txs])
+  const of = (mo: string, day: number) => byDate.get(`${mo}-${String(day).padStart(2, '0')}`) ?? []
   const running = (mo: string, last: number) => {
     let sum = 0
     return Array.from({ length: last }, (_, i) => (sum += of(mo, i + 1).reduce((n, t) => n + t.amount, 0)))
@@ -33,14 +42,19 @@ export function MonthLine({ month, txs, categories, currency }: { month: string;
   const y = (v: number) => 100 - (v / top) * 100
   const path = (v: number[]) => v.map((n, i) => `${i ? 'L' : 'M'}${x(i + 1)} ${y(n)}`).join('')
 
-  const day = Math.min(lastDay, picked?.month === month ? picked.day : lastDay)
+  const day = Math.min(lastDay, hover ?? (picked?.month === month ? picked.day : lastDay))
   const beforeAt = before[Math.min(day, before.length) - 1]
-  const list = of(month, day).sort((a, b) => b.amount - a.amount)
+  const list = [...of(month, day)].sort((a, b) => b.amount - a.amount)
   const label = (t: Tx) => t.note || categories.find((c) => c.id === t.categoryId)?.name
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
-    setPicked({ month, day: Math.min(lastDay, Math.max(1, Math.round(((e.clientX - r.left) / r.width) * (days - 1)) + 1)) })
+    const at = Math.min(lastDay, Math.max(1, Math.round(((e.clientX - r.left) / r.width) * (days - 1)) + 1))
+    if (e.type === 'pointermove' && e.pointerType === 'mouse' && !e.buttons) return setHover(at)
+    setHover(null)
+    setPicked({ month, day: at })
   }
+  const spentToday = list.reduce((n, t) => n + t.amount, 0)
+  const date = dayInMonth(month, day)
   const spentDays = now.map((v, i) => ({ day: i + 1, sum: v, spent: v - (now[i - 1] ?? 0) })).filter((d) => d.spent)
 
   return (
@@ -51,12 +65,14 @@ export function MonthLine({ month, txs, categories, currency }: { month: string;
         <span className="tnum flex items-center gap-2"><span className="h-1 w-4 rounded-full bg-out" /><span className="first-letter:uppercase">{monthName(month)}</span><strong>{m(now[day - 1])}</strong></span>
         {hasBefore && <span className="tnum flex items-center gap-2"><span className="lists-dash" /><span className="first-letter:uppercase">{monthName(prev)}</span><strong>{m(beforeAt)}</strong></span>}
       </div>
-      <p className="mt-1 min-h-10 text-sm text-soft">
-        {list.length ? <>Ce jour-là : {list.slice(0, 2).map((t) => `${label(t)} ${m(t.amount)}`).join(', ')}{list.length > 2 && ` et ${list.length - 2} autre${list.length > 3 ? 's' : ''}`}.</> : 'Rien dépensé ce jour-là.'}
+      {/* Hauteur fixe : le graphique ne bouge pas sous le doigt quand le jour change. */}
+      <p className="mt-1 line-clamp-2 h-10 text-sm text-soft">
+        {list.length ? <>Ce jour-là : <span className="tnum font-semibold text-ink">{m(spentToday)}</span>, {list.length > 1 && 'surtout '}{label(list[0])}</> : 'Rien dépensé ce jour-là.'}
       </p>
       <div className="mt-4 mb-8 h-60 pl-12 lg:h-auto lg:min-h-64 lg:flex-1">
-        <div className="lists-plot relative h-full cursor-crosshair touch-pan-y" onPointerDown={pick} onPointerMove={pick}
-          onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPicked(null) }}>
+        <div className="lists-plot relative h-full cursor-crosshair touch-pan-y" onPointerDown={(e) => { undo.current = picked; pick(e) }} onPointerMove={pick} onPointerLeave={() => setHover(null)}
+          // Le geste était un défilement de la page, pas le choix d'un jour.
+          onPointerCancel={() => setPicked(undo.current)}>
           {scale.map((t) => (
             <div key={t} className="absolute inset-x-0 border-t border-line" style={{ bottom: `${(t / top) * 100}%` }}>
               <span className="tnum absolute -left-12 w-10 -translate-y-1/2 text-right text-xs text-soft">{compact(t)}</span>
@@ -77,6 +93,9 @@ export function MonthLine({ month, txs, categories, currency }: { month: string;
             className="pointer-events-none absolute inset-0 size-full opacity-0" />
         </div>
       </div>
+      <button className="btn btn-quiet self-start text-sm" onClick={() => showOperations({ kind: 'expense', day: list.length ? date : null })}>
+        {list.length ? `Voir ${list.length > 1 ? `les ${list.length} dépenses` : 'la dépense'} du ${shortDate(date)}` : `Voir les dépenses ${/^[ao]/.test(monthName(month)) ? 'd’' : 'de '}${monthName(month)}`}
+      </button>
       <details className="text-sm">
         <summary className="py-3 font-semibold">Voir chaque jour</summary>
         <table className="tnum w-full text-right">

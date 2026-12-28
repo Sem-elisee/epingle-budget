@@ -1,5 +1,5 @@
 import { Check, ImagePlus, Pencil, Pin, Plus, Trash2 } from 'lucide-react'
-import { useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { habits, saved, spentByCategory, uid } from '../lib/budget'
 import { addMonths, dayInMonth, dayLabel, daysAgo, monthLabel, monthOf, today, validDate } from '../lib/dates'
 import { money, parseMoney, toInput } from '../lib/format'
@@ -32,8 +32,8 @@ export function Sheets({ sheet, ...nav }: Nav & { sheet: SheetState }) {
 }
 
 function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categoryId?: string; initialDate?: string }) {
-  const { txs, categories, currency, saveTx, removeTx, addRecurring } = useStore()
-  const [type, setType] = useState<TxType>(tx?.type ?? 'expense')
+  const { txs, categories, recurring, currency, saveTx, removeTx, addRecurring } = useStore()
+  const [type, setType] = useState<TxType>(tx?.type ?? categories.find((c) => c.id === categoryId)?.type ?? 'expense')
   const [amount, setAmount] = useState(tx ? toInput(tx.amount) : '')
   const [cat, setCat] = useState(tx?.categoryId ?? categoryId ?? '')
   const [date, setDate] = useState(tx?.date ?? initialDate ?? today())
@@ -41,6 +41,7 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
   const [note, setNote] = useState(tx?.note ?? '')
   const [repeat, setRepeat] = useState(false)
   const [tried, setTried] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
   const list = categories.filter((c) => c.type === type)
   const picked = list.some((c) => c.id === cat)
   const cents = parseMoney(amount, currency)
@@ -49,6 +50,8 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
     : amount !== '' || note !== ''
   const usual = useMemo(() => (tx ? [] : habits(txs.filter((t) => t.type === type && (!categoryId || t.categoryId === categoryId)), daysAgo(90))), [tx, txs, type, categoryId])
   const notes = useMemo(() => [...new Set(txs.filter((t) => t.type === type && t.note).map((t) => t.note))].slice(-60), [txs, type])
+  // « Autre jour » : le champ qui apparaît ne reste pas caché sous le bouton.
+  useEffect(() => { if (otherDay) form.current?.querySelector('input[type=date]')?.scrollIntoView({ block: 'nearest' }) }, [otherDay])
   const changeNote = (value: string) => {
     setNote(value)
     // Une note déjà connue range l'opération au même endroit que la dernière fois.
@@ -67,15 +70,25 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
     : rest < 0 ? `${chosen.name} ${cents ? 'sera' : 'est'} dépassé de ${money(-rest, currency)}.`
     : `Il ${cents ? 'restera' : 'reste'} ${money(rest, currency)} pour ${chosen.name}.`
 
+  // Premier mois ajouté tout seul, une fois la première opération enregistrée.
+  const nextMonth = date > today() ? monthOf(date) : addMonths(monthOf(date), 1)
+  const day = Number(date.slice(8))
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!cents || !picked || !validDate(date)) return
+    if (!cents || !picked || !validDate(date)) {
+      // Va au premier oubli : il peut être plus haut, ou sous le clavier.
+      const at = form.current!.querySelector<HTMLElement>(!cents ? '.panels-amount input' : !picked ? '.panels-cats' : 'input[type=date]')!
+      at.scrollIntoView({ block: 'nearest' })
+      if (at instanceof HTMLInputElement) at.focus()
+      return
+    }
     const base = { type, amount: cents, categoryId: cat, note: note.trim() }
     withUndo(() => {
       if (repeat && !tx) {
         // La première opération garde sa date exacte, la suite part du mois suivant.
-        addRecurring({ ...base, day: Number(date.slice(8)) }, date > today() ? monthOf(date) : addMonths(monthOf(date), 1))
+        addRecurring({ ...base, day }, nextMonth)
         if (date <= today()) saveTx({ ...base, id: uid(), date })
       } else saveTx({ ...tx, ...base, id: tx?.id ?? uid(), date })
     }, () => {
@@ -90,14 +103,14 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
 
   return (
     <Sheet title={tx ? 'Modifier l’opération' : 'Nouvelle opération'} onClose={close} dirty={dirty} split tint={chosen?.tint}>
-      <form onSubmit={submit} noValidate>
+      <form ref={form} onSubmit={submit} noValidate>
         <div className="panels-stage">
         <Segmented label="Type" value={type} options={[['expense', 'Dépense'], ['income', 'Revenu']]} onChange={setType} />
         <div className="panels-amount" style={{ '--n': Math.max(1, amount.length) } as CSSProperties}>
           <Field label={`Montant (${currency})`} error={tried && !cents ? 'Saisis un montant supérieur à zéro, par exemple 12,50.' : undefined}>
-            <input autoFocus={!tx} inputMode="decimal" autoComplete="off" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="tnum font-display font-extrabold" />
+            <input data-autofocus={tx ? undefined : ''} inputMode="decimal" autoComplete="off" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="tnum font-display font-extrabold" />
           </Field>
-          <p className="tnum mt-2 min-h-10 text-sm leading-5 font-medium break-words">{preview}</p>
+          <p className="panels-preview tnum mt-2 min-h-10 text-sm leading-5 font-medium break-words">{preview}</p>
         </div>
         {chosen
           ? <div className="panels-pin"><LevelArt level={type === 'expense' && chosen.budget ? rest / chosen.budget : 1} scene={chosen.scene} tint={chosen.tint} /></div>
@@ -117,19 +130,21 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
             </div>
           </div>
         )}
-        <div>
+        <div className="panels-cats">
           <p className={`mb-2 text-sm font-semibold ${usual.length > 0 && !amount ? '' : 'panels-first'}`}>{type === 'expense' ? 'Budget' : 'Provenance'}</p>
-          <div role="group" aria-label="Catégorie" className="grid grid-cols-4 gap-x-2.5 gap-y-3 sm:grid-cols-5">
+          {tried && !picked && <p role="alert" className="mb-2 text-sm font-medium text-alert">Choisis où ranger cette opération.</p>}
+          <div role="group" aria-label="Catégorie" className="grid grid-cols-4 gap-x-2.5 gap-y-3 min-[360px]:grid-cols-5"
+            // Le montant garde le clavier : la feuille ne bouge pas sous le doigt.
+            onMouseDown={(e) => { if (document.activeElement instanceof HTMLInputElement) e.preventDefault() }}>
             {list.map((c) => (
               <button key={c.id} type="button" aria-pressed={c.id === cat} onClick={() => setCat(c.id)} className="self-start text-center">
                 <span className={`relative block aspect-square overflow-hidden rounded-2xl ${c.id === cat ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`}><Art scene={c.scene} tint={c.tint} />
                   {c.id === cat && <span className="absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-full bg-ink text-page"><Check size={15} strokeWidth={3} /></span>}
                 </span>
-                <span className={`-mx-1.5 mt-1.5 line-clamp-2 block text-xs max-sm:text-[.7rem] leading-4 break-words ${c.id === cat ? 'font-bold' : 'font-medium text-soft'}`}>{c.name}</span>
+                <span className={`-mx-1.5 mt-1.5 line-clamp-2 text-xs max-sm:text-[.7rem] leading-4 break-words ${c.id === cat ? 'font-bold' : 'font-medium text-soft'}`}>{c.name}</span>
               </button>
             ))}
           </div>
-          {tried && !picked && <p role="alert" className="mt-1.5 text-sm font-medium text-alert">Choisis où ranger cette opération.</p>}
         </div>
         <Field label="Note"><input className="field" maxLength={120} placeholder="Facultatif" list="notes" autoComplete="off" value={note} onChange={(e) => changeNote(e.target.value)} /></Field>
         <datalist id="notes">{notes.map((n) => <option key={n} value={n} />)}</datalist>
@@ -146,9 +161,11 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
         {!tx && (
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} className="size-5 accent-(--brand)" />
-            <span><span className="font-semibold">Répéter chaque mois</span><span className="block text-sm text-soft">Loyer, salaire, abonnement : l’opération s’ajoute seule.</span></span>
+            <span><span className="font-semibold">Répéter chaque mois</span><span className="block text-sm text-soft">Loyer, salaire, abonnement : l’opération s’ajoute seule.</span>
+              {repeat && validDate(date) && <span className="mt-1 block text-sm font-medium">Ensuite le {day === 1 ? '1er' : day} de chaque mois, à partir de {monthLabel(nextMonth).toLowerCase()}. Tu peux l’arrêter dans Réglages.</span>}</span>
           </label>
         )}
+        {tx?.recurringId && recurring.some((r) => r.id === tx.recurringId) && <p className="text-sm text-soft">Ajoutée par une répétition. Tu ne changes que celle-ci ; les prochaines se règlent dans Réglages.</p>}
         <div className="sheet-actions flex flex-wrap items-center gap-2">
           <button className="btn btn-main flex-1">{tx ? 'Enregistrer' : cents ? `Ajouter ${money(cents, currency)}` : 'Ajouter'}</button>
           {tx && <button type="button" className="btn btn-danger" onClick={() => { withUndo(() => removeTx(tx.id), 'Opération supprimée.'); close() }}>Supprimer</button>}
@@ -175,10 +192,10 @@ function CategoryForm({ category, close }: Nav & { category?: Category }) {
     close()
   }
   return (
-    <Sheet title={category ? 'Modifier le budget' : 'Nouveau budget'} onClose={close} dirty={name !== (category?.name ?? '') || budget !== toInput(category?.budget ?? 0)} art={<Art scene={scene} tint={tint} />}>
+    <Sheet title={category ? 'Modifier le budget' : 'Nouveau budget'} onClose={close} dirty={name !== (category?.name ?? '') || budget !== toInput(category?.budget ?? 0) || (!!category && (scene !== category.scene || tint !== category.tint))} art={<Art scene={scene} tint={tint} />}>
       <form onSubmit={submit} noValidate className="space-y-5">
         <Field label="Nom" error={tried && !name.trim() ? 'Donne un nom à ce budget.' : undefined}>
-          <input className="field" maxLength={40} placeholder="Animaux, jardin, sport…" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="field" data-autofocus={category ? undefined : ''} maxLength={40} placeholder="Animaux, jardin, sport…" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={`Plafond par mois (${currency})`} hint="Laisse vide pour suivre sans plafond." error={tried && cents === null ? 'Saisis un nombre, par exemple 150.' : undefined}>
           <input className="field tnum" inputMode="decimal" autoComplete="off" value={budget} onChange={(e) => setBudget(e.target.value)} />
@@ -217,7 +234,7 @@ function Envelope({ id, month, open, close }: Nav & { id: string; month: string 
             <li key={t.id}>
               <button className="-mx-3 flex w-[calc(100%+1.5rem)] items-center justify-between gap-4 rounded-xl px-3 py-3 text-left hover:bg-field" onClick={() => open({ kind: 'tx', tx: t })}>
                 <span className="min-w-0"><span className="block truncate font-medium">{t.note || c.name}</span><span className="text-sm text-soft">{dayLabel(t.date)}</span></span>
-                <span className="tnum shrink-0 font-semibold">{money(t.amount, currency)}</span>
+                <span className="tnum shrink-0 font-semibold text-loss">{money(-t.amount, currency, { sign: true })}</span>
               </button>
             </li>
           ))}
@@ -247,7 +264,7 @@ function GoalForm({ goal, close }: Nav & { goal?: Goal }) {
     close()
   }
   return (
-    <Sheet title={goal ? 'Modifier l’envie' : 'Nouvelle envie'} onClose={close} dirty={name !== (goal?.name ?? '') || target !== toInput(goal?.target ?? 0) || photo !== goal?.photo} art={<Art scene={scene} tint={tint} photo={photo} />}>
+    <Sheet title={goal ? 'Modifier l’envie' : 'Nouvelle envie'} onClose={close} dirty={name !== (goal?.name ?? '') || target !== toInput(goal?.target ?? 0) || photo !== goal?.photo || deadline !== (goal?.deadline ?? '') || (!!goal && (scene !== goal.scene || tint !== goal.tint))} art={<Art scene={scene} tint={tint} photo={photo} />}>
       <form onSubmit={submit} noValidate className="space-y-5">
         <div className="flex flex-wrap items-center gap-2">
           <label className="btn btn-quiet cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-brand">
@@ -310,7 +327,7 @@ function GoalView({ id, open, close }: Nav & { id: string }) {
         <Field label={`Montant (${currency})`} error={error || undefined}>
           <input className="field tnum" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <div className="flex flex-wrap gap-2">
+        <div className="sheet-actions flex flex-wrap gap-2">
           <button className="btn btn-main flex-1">Mettre de côté</button>
           <button type="button" className="btn btn-quiet" disabled={have <= 0} onClick={() => move(-1)}>Reprendre</button>
         </div>

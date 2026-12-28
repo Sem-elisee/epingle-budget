@@ -37,13 +37,15 @@ function Pad({ label, onPin, disabled = false }: { label: string; onPin: (pin: s
   }, [])
 
   return (
-    <div ref={box} className="mx-auto w-full max-w-72 text-center">
+    <div ref={box} className="panels-pad mx-auto w-full max-w-72 text-center">
+      <div>
       <p className="text-lg font-semibold">{label}</p>
       <div role="img" aria-label={`${pin.length} chiffres sur 4`} className={`my-5 flex justify-center gap-4 ${error ? 'shake' : ''}`}>
         {[0, 1, 2, 3].map((i) => <span key={i} className={`size-4 rounded-full border-2 ${i < pin.length ? 'border-brand bg-brand' : 'border-soft'}`} />)}
       </div>
       <p role="alert" className="min-h-12 text-sm font-medium text-alert">{error}</p>
-      <div className="grid grid-cols-3 justify-items-center gap-3">
+      </div>
+      <div className="panels-keys grid grid-cols-3 justify-items-center gap-3">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'].map((k, i) => k === '' ? <span key={i} /> : (
           <button key={k} type="button" disabled={off} onClick={() => press(k)} aria-label={k === 'back' ? 'Effacer le dernier chiffre' : k}
             className={`grid size-18 place-items-center rounded-full font-display text-2xl font-bold hover:bg-line active:scale-95 disabled:opacity-40 ${k === 'back' ? '' : 'bg-field'}`}>
@@ -66,7 +68,7 @@ export function LockScreen() {
   }, [left])
   const s = Math.ceil(left / 1000)
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <main className="panels-lock mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <img data-logo src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 mb-3 size-18 rounded-3xl" />
       <h1 className="mb-6 text-3xl font-extrabold tracking-tight">Épingle</h1>
       <Pad label={left > 0 ? `Trop d’essais. Réessaie dans ${s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`}.` : 'Saisis ton code'} disabled={left > 0}

@@ -1,29 +1,48 @@
-import { Archive, Camera, Download, FileSpreadsheet, FolderOpen, History, Keyboard, Lock, MonitorSmartphone, Palette, Repeat, Upload, UserRound, type LucideIcon } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Archive, Camera, ChevronDown, Download, FileSpreadsheet, FolderOpen, History, Keyboard, Lock, MonitorSmartphone, Palette, Repeat, Upload, UserRound, type LucideIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AvatarSheet, pickImage, type Picked } from '../components/AvatarSheet'
 import { PinSheet } from '../components/Pin'
 import { RecurringList } from '../components/forms'
 import { Avatar, DangerButton, Field, Segmented } from '../components/ui'
 import { parseBackup, toCsv } from '../lib/budget'
 import { backupName, desktop, idFromFile } from '../lib/backup'
-import { today } from '../lib/dates'
-import { backupIsOld, exportFile, isInstalled, markBackup } from '../lib/files'
+import { dayLabel, shortDate, today } from '../lib/dates'
+import { backupIsOld, exportFile, isInstalled, lastBackup, noteBackup } from '../lib/files'
 import { CURRENCIES } from '../lib/format'
 import { clearPin, lockNow, useLock } from '../lib/lock'
 import { useStore } from '../lib/store'
 import { TINTS } from '../lib/tints'
-import { withUndo } from '../lib/toast'
-import type { Data, Tint } from '../lib/types'
+import { useToast, withUndo } from '../lib/toast'
+import type { Data, Tint, Tx } from '../lib/types'
+import { useMedia } from './Journal'
 
-const Block = ({ title, icon: Icon, tint, state, children }: { title: string; icon: LucideIcon; tint: Tint; state?: ReactNode; children: ReactNode }) => (
-  <section className="panels-group">
-    <div className="mb-4 flex items-center gap-3">
-      <span className="panels-icon" style={{ background: TINTS[tint].bg, color: TINTS[tint].d }}><Icon size={22} /></span>
-      <div className="min-w-0"><h2 className="text-xl leading-tight font-bold">{title}</h2>{state && <p className="text-sm font-medium text-soft">{state}</p>}</div>
-    </div>
-    {children}
-  </section>
-)
+/** `state` : toujours affiché. `brief` : résumé vu sur téléphone, où les parties sont repliées pour tenir sur un écran. */
+function Block({ title, icon: Icon, tint, state, brief, start = false, children }: { title: string; icon: LucideIcon; tint: Tint; state?: ReactNode; brief?: string; start?: boolean; children: ReactNode }) {
+  const phone = useMedia('(max-width: 639px)')
+  const [open, setOpen] = useState(start)
+  const id = useId()
+  const line = state ?? (phone && !open ? brief : undefined)
+  return (
+    <section className="panels-group">
+      <div className="relative flex items-center gap-3">
+        <span className="panels-icon" style={{ background: TINTS[tint].bg, color: TINTS[tint].d }}><Icon size={22} /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl leading-tight font-bold">{phone ? <button className="text-left before:absolute before:-inset-4" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{title}</button> : title}</h2>
+          {line && <p className="text-sm font-medium break-words text-soft">{line}</p>}
+        </div>
+        {phone && <ChevronDown size={20} aria-hidden="true" className={`shrink-0 text-soft ${open ? 'rotate-180' : ''}`} />}
+      </div>
+      <div id={id} hidden={phone && !open} className="mt-4">{children}</div>
+    </section>
+  )
+}
+
+/** « 143 opérations, jusqu’au 3 déc. 2026 » */
+const lastDay = (txs: Tx[]) => txs.reduce((d, t) => (t.date > d ? t.date : d), '')
+const extent = (txs: Tx[]) => {
+  const last = lastDay(txs)
+  return `${txs.length} opération${txs.length > 1 ? 's' : ''}${last ? `, jusqu’au ${shortDate(last)} ${last.slice(0, 4)}` : ''}`
+}
 
 export function Settings() {
   const s = useStore()
@@ -38,6 +57,9 @@ export function Settings() {
   const [photoError, setPhotoError] = useState(false)
   const closePhoto = () => { if (picked) URL.revokeObjectURL(picked.url); setPicked(null) }
   const installed = isInstalled()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (pending) box.current?.scrollIntoView({ block: 'center' }) }, [pending])
+  const done = lastBackup()
   const last = saves[0] && idFromFile(saves[0]).split('-save-')[1]
 
   const backup = async () => {
@@ -53,8 +75,18 @@ export function Settings() {
         if (!(await exportFile(file, content, 'application/json'))) return
         setMsg({ ok: true, text: `Sauvegarde ${id} créée.` })
       }
-      markBackup()
+      noteBackup()
     } catch { setMsg({ ok: false, text: 'La sauvegarde n’a pas pu être enregistrée. Vérifie l’espace disponible et l’accès au dossier Documents.' }) }
+  }
+
+  const restore = (data: Omit<Data, 'ready'>) => {
+    const { name, currency, theme } = s
+    withUndo(() => { s.patch({ ...data, ready: true }); s.sync() }, 'Sauvegarde restaurée.')
+    // Le retour en arrière ordinaire ne couvre pas ces trois réglages.
+    const toast = useToast.getState().toast!
+    useToast.setState({ toast: { ...toast, undo: () => { toast.undo!(); s.patch({ name, currency, theme }) } } })
+    setPending(null)
+    setMsg(null)
   }
 
   const load = async (label: string, read: () => Promise<string>) => {
@@ -72,7 +104,7 @@ export function Settings() {
       <h1 className="mb-6 text-4xl font-extrabold tracking-tight">Réglages</h1>
       <div className="grid grid-cols-1 items-start gap-4 min-[1180px]:grid-cols-2 min-[1180px]:gap-5">
       <div className="grid min-w-0 grid-cols-1 gap-4 min-[1180px]:gap-5">
-      <Block title="Ton profil" icon={UserRound} tint="rose">
+      <Block title="Ton profil" icon={UserRound} tint="rose" brief={s.name.trim() || 'Photo et prénom'}>
         <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3">
           <label htmlFor="photo" className="cursor-pointer rounded-full"><Avatar src={s.avatar} name={s.name} className="size-24 text-4xl" /></label>
           <div className="flex flex-wrap gap-2">
@@ -94,7 +126,7 @@ export function Settings() {
           <input className="field" maxLength={30} autoComplete="given-name" value={s.name} onChange={(e) => s.patch({ name: e.target.value })} />
         </Field>
       </Block>
-      <Block title="Affichage" icon={Palette} tint="citron">
+      <Block title="Affichage" icon={Palette} tint="citron" brief={`${{ auto: 'Automatique', light: 'Clair', dark: 'Sombre' }[s.theme]}, ${CURRENCIES.find((c) => c.code === s.currency)?.label ?? s.currency}`}>
         <div className="space-y-5">
           <Segmented label="Thème" value={s.theme} options={[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']]} onChange={(theme) => s.patch({ theme })} />
           <Field label="Devise" hint="Change le symbole affiché, sans convertir les montants.">
@@ -120,7 +152,7 @@ export function Settings() {
       {matchMedia('(pointer: fine)').matches && (
         <Block title="Raccourcis clavier" icon={Keyboard} tint="citron">
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-2.5">
-            {[['N', 'Ajouter une opération'], ['1 à 4', 'Changer d’écran'], ['← →', 'Changer de mois'], ['/', 'Rechercher'], ...(enabled ? [['L', 'Verrouiller']] : []), ['Échap', 'Fermer une fenêtre']].map(([k, v]) => (
+            {[['N', 'Ajouter une opération'], ['1 à 4', 'Changer d’écran'], ['← →', 'Changer de mois'], ['/', 'Rechercher'], ['Ctrl+Z', 'Annuler la dernière action'], ...(enabled ? [['L', 'Verrouiller']] : []), ['Échap', 'Fermer une fenêtre']].map(([k, v]) => (
               <div key={k} className="contents"><dt><kbd className="rounded-lg bg-field px-2.5 py-1 font-sans text-sm font-semibold">{k}</kbd></dt><dd>{v}</dd></div>
             ))}
           </dl>
@@ -128,11 +160,15 @@ export function Settings() {
       )}
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-4 min-[1180px]:gap-5">
-      <Block title="Opérations répétées chaque mois" icon={Repeat} tint="pistache"><RecurringList /></Block>
-      <Block title="Sauvegarde" icon={Archive} tint="ciel" state={last ? `Dernière sur cet ordinateur : ${last}` : backupIsOld() ? 'Pense à faire une sauvegarde' : undefined}>
-        <p className="mb-4 text-soft">Tes données restent sur cet appareil, sans compte ni serveur. Le fichier de sauvegarde n’est pas protégé par ton code. Enregistre-en une de temps en temps, ou pour passer d’un appareil à l’autre.</p>
+      <Block title="Opérations répétées chaque mois" icon={Repeat} tint="pistache" brief={s.recurring.length ? `${s.recurring.length} en cours` : 'Aucune pour l’instant'}><RecurringList /></Block>
+      <Block title="Sauvegarde" icon={Archive} tint="ciel" state={last ? `Dernière sur cet ordinateur : ${last}` : backupIsOld() ? 'Pense à faire une sauvegarde' : done ? `Dernière : ${dayLabel(done).toLowerCase()}` : undefined} brief="Garder ou retrouver tes données" start={backupIsOld()}>
+        <p className="mb-3 text-soft">Tes données ne sont que sur cet appareil. S’il est perdu, seule une sauvegarde les ramène.</p>
+        <ul className="mb-4 space-y-1.5 text-soft">
+          <li><strong className="text-ink">Sauvegarder</strong> crée un fichier avec tout ce que contient l’app. Garde-le ailleurs que sur cet appareil. Ton code ne le protège pas.</li>
+          <li><strong className="text-ink">Restaurer</strong> relit ce fichier, ici ou sur un autre appareil. Rien n’est remplacé sans ton accord.</li>
+        </ul>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-quiet" onClick={backup}><Download size={18} />Sauvegarder</button>
+          <button className="btn btn-main" onClick={backup}><Download size={18} />Sauvegarder</button>
           <label className="btn btn-quiet cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-brand"><Upload size={18} />Restaurer
             <input type="file" accept=".json,application/json" className="sr-only" onChange={async (e) => {
               const file = e.target.files?.[0]
@@ -144,9 +180,14 @@ export function Settings() {
           <button className="btn btn-quiet" onClick={() => exportFile(`epingle-${today()}.csv`, toCsv(s), 'text/csv')}><FileSpreadsheet size={18} />Exporter pour Excel</button>
         </div>
         {pending && (
-          <div className="mt-4 rounded-2xl bg-page p-4">
-            <p className="mb-3"><strong>{pending.id}</strong> contient {pending.data.txs.length} opérations. Elle remplacera tout ce qui est dans l’app.</p>
-            <button className="btn btn-main" onClick={() => { s.patch({ ...pending.data, ready: true }); s.sync(); setPending(null); setMsg({ ok: true, text: 'Sauvegarde restaurée.' }) }}>Remplacer mes données</button>
+          <div ref={box} role="group" aria-label="Restaurer cette sauvegarde ?" className="mt-4 rounded-2xl bg-page p-4">
+            <p className="font-bold break-words">{pending.id}</p>
+            <dl className="mt-2 mb-3 space-y-1">
+              <div><dt className="inline text-soft">Dans ce fichier : </dt><dd className="inline font-medium">{extent(pending.data.txs)}</dd></div>
+              <div><dt className="inline text-soft">Dans l’app : </dt><dd className="inline font-medium">{extent(s.txs)}</dd></div>
+            </dl>
+            <p className="mb-3">{lastDay(s.txs) > lastDay(pending.data.txs) && <strong className="text-alert">Ce fichier est plus ancien que tes données actuelles. </strong>}Il remplacera tout ce qui est dans l’app.</p>
+            <button className="btn btn-main" onClick={() => restore(pending.data)}>Remplacer mes données</button>
             <button className="btn" onClick={() => setPending(null)}>Annuler</button>
           </div>
         )}
@@ -188,7 +229,7 @@ export function Settings() {
       </div>
       <section className="mt-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 rounded-[1.75rem] border-2 border-alert/40 p-5 sm:p-6">
         <div className="min-w-0"><h2 className="text-xl font-bold">Repartir de zéro</h2>
-        <p className="mt-1 text-soft">Efface toutes les opérations, tous les budgets et toutes les envies de cet appareil.</p></div>
+        <p className="mt-1 text-soft">Efface tout de cet appareil : opérations, budgets et envies. Sans sauvegarde, tu ne pourras pas revenir en arrière.</p></div>
         <div className="max-sm:-ml-5"><DangerButton onConfirm={() => { s.reset(); void clearPin(); location.hash = '' }}>Tout effacer</DangerButton></div>
       </section>
     </div>
