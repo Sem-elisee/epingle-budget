@@ -1,10 +1,12 @@
 import { Check } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { LevelArt } from '../components/Art'
+import { JoinSheet } from '../components/Sync'
 import { Field } from '../components/ui'
 import { isInstalled, markBackup } from '../lib/files'
 import { CURRENCIES, parseMoney } from '../lib/format'
 import { STARTERS, useStore } from '../lib/store'
+import { syncAvailable } from '../lib/sync'
 import { markExample } from './Board'
 
 const installed = isInstalled()
@@ -22,6 +24,7 @@ export function Welcome() {
   const [payday, setPayday] = useState('1')
   const [picks, setPicks] = useState(['maison', 'courses', 'transport', 'resto', 'loisirs', 'abos'])
   const [tried, setTried] = useState(false)
+  const [joining, setJoining] = useState(false)
   const cents = income.trim() ? parseMoney(income, currency) : 0
   const day = Number(payday)
   const dayOk = Number.isInteger(day) && day >= 1 && day <= 31
@@ -41,7 +44,9 @@ export function Welcome() {
       <img data-logo src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 mb-5 size-14 rounded-2xl" />
       <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-6xl xl:text-7xl">Ton budget, épinglé au mur</h1>
       <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
+      {syncAvailable && <button type="button" className="btn mt-2 -ml-5 text-left text-brand underline underline-offset-4" onClick={() => setJoining(true)}>J’ai déjà Épingle sur un autre appareil</button>}
       {!installed && <InstallTip className="mt-5 lg:hidden" />}
+      {joining && <JoinSheet onClose={() => setJoining(false)} />}
       </div>
       <form noValidate onSubmit={submit} className="mt-9 space-y-8 lg:contents">
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -81,7 +86,7 @@ export function Welcome() {
           <button type="button" className="btn btn-quiet" onClick={() => { markBackup(); startDemo(); markExample() }}>Voir un exemple rempli</button>
         </div>
         {!installed && <InstallTip className="max-lg:hidden" />}
-        <p className="text-sm text-soft">Tout reste sur cet appareil. Pas de compte, pas de pub.</p>
+        <p className="text-sm text-soft">Tout reste sur cet appareil{syncAvailable && ', sauf si tu le relies à un autre'}. Pas de compte, pas de pub.</p>
         </div>
       </form>
     </main>

@@ -7,8 +7,10 @@ import { addMonths, dayInMonth, daysInMonth, monthLabel, monthName, monthOf, sho
 import { backupIsOld } from '../lib/files'
 import { useLock } from '../lib/lock'
 import { PinSheet } from '../components/Pin'
+import { useSyncAlert, wipe } from '../components/Sync'
 import { money, tone } from '../lib/format'
 import { useStore } from '../lib/store'
+import { useSync } from '../lib/sync'
 import { withUndo } from '../lib/toast'
 import type { Recurring } from '../lib/types'
 import { Avatar, DangerButton, Sheet } from '../components/ui'
@@ -72,22 +74,30 @@ function goSettings(title: string) {
   }, 80)
 }
 
-/** Un seul conseil à la fois : quitter l'exemple, puis le code, puis la sauvegarde. */
+/** Un seul conseil à la fois : la liaison arrêtée, quitter l'exemple, puis le code, puis la sauvegarde. */
 function Hint({ many }: { many: boolean }) {
   const enabled = useLock((s) => s.enabled)
   const [seen, setSeen] = useState(() => !!localStorage.getItem(PIN_HINT))
   const [later, setLater] = useState(false)
   const [creating, setCreating] = useState(false)
+  const alert = useSyncAlert()
+  const linked = useSync((s) => s.linked)
   const [example, setExample] = useState(() => localStorage.getItem(EXAMPLE))
   const isExample = useStore((s) => !!example && s.txs.some((t) => t.id === example))
   const forget = () => { localStorage.removeItem(EXAMPLE); setExample(null) }
   const box = 'mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-3xl bg-field py-2 pr-2 pl-5 max-sm:text-sm'
   if (creating) return <PinSheet mode="create" onClose={() => setCreating(false)} />
+  if (alert) return (
+    <div className={box}>
+      <p className="min-w-48 flex-1 font-medium max-sm:mt-1 max-sm:basis-full">{alert === 'update' ? 'Mets Épingle à jour ici : tes appareils ne se synchronisent plus.' : 'Tes appareils ne sont plus reliés. Tes données sont toujours ici.'}</p>
+      <button className="btn bg-ink text-page" onClick={() => goSettings('Relier mes appareils')}>Voir</button>
+    </div>
+  )
   if (isExample) return (
     <div className={box}>
       <p className="min-w-48 flex-1 font-medium max-sm:mt-1 max-sm:basis-full">Tu regardes un exemple. Efface-le pour créer ton propre tableau.</p>
       <button className="btn" onClick={forget}>Le garder</button>
-      <DangerButton onConfirm={() => { forget(); useStore.getState().reset() }}>Effacer l’exemple</DangerButton>
+      <DangerButton onConfirm={async () => { if (await wipe()) forget() }}>Effacer l’exemple</DangerButton>
     </div>
   )
   if (!enabled && !seen) return (
@@ -99,7 +109,7 @@ function Hint({ many }: { many: boolean }) {
   )
   if (many && !later && backupIsOld()) return (
     <div className={box}>
-      <p className="min-w-48 flex-1 font-medium max-sm:mt-1 max-sm:basis-full">Pense à faire une sauvegarde : si l’appareil est perdu, tes comptes aussi.</p>
+      <p className="min-w-48 flex-1 font-medium max-sm:mt-1 max-sm:basis-full">Pense à faire une sauvegarde : {linked ? 'une suppression faite par erreur se répète sur tes autres appareils.' : 'si l’appareil est perdu, tes comptes aussi.'}</p>
       <button className="btn" onClick={() => setLater(true)}>Plus tard</button>
       <button className="btn bg-ink text-page" onClick={() => goSettings('Sauvegarde')}>Aller à la sauvegarde</button>
     </div>

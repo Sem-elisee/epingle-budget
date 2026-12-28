@@ -41,7 +41,7 @@ export function Sheet({ title, onClose, children, art, split = false, tint, dirt
     return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit) }
   }, [])
   useEffect(() => {
-    const el = ref.current!, field = kb && el.querySelector('input:focus, select:focus')
+    const el = ref.current!, field = kb && el.querySelector('input:focus, select:focus, textarea:focus')
     if (!field) return
     if (field.closest('.panels-stage')) el.scrollTop = 0
     else field.scrollIntoView({ block: 'nearest' })

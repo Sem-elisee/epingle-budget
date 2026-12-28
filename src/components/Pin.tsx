@@ -1,7 +1,8 @@
 import { Delete } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { checkPin, clearPin, setPin, unlock, waiting } from '../lib/lock'
-import { useStore } from '../lib/store'
+import { useSync } from '../lib/sync'
+import { wipe } from './Sync'
 import { DangerButton, Sheet } from './ui'
 
 /** Pavé à 4 chiffres, au doigt ou au clavier. `onPin` renvoie un message en cas de refus. */
@@ -60,6 +61,8 @@ function Pad({ label, onPin, disabled = false }: { label: string; onPin: (pin: s
 export function LockScreen() {
   const [left, setLeft] = useState(0)
   const [forgot, setForgot] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const linked = useSync((x) => x.linked && x.status !== 'stopped')
   useEffect(() => { void waiting().then(setLeft) }, [])
   useEffect(() => {
     if (left <= 0) return
@@ -80,8 +83,9 @@ export function LockScreen() {
       <button className="btn mt-4 text-sm text-soft" aria-expanded={forgot} onClick={() => setForgot(!forgot)}>Code oublié ?</button>
       {forgot && (
         <div className="rounded-2xl bg-field p-4 text-center text-sm">
-          <p>Le code ne peut pas être retrouvé. Tu peux tout effacer sur cet appareil, puis restaurer ta dernière sauvegarde dans Réglages.</p>
-          <DangerButton onConfirm={() => { useStore.getState().reset(); void clearPin() }}>Tout effacer et recommencer</DangerButton>
+          <p>Le code ne peut pas être retrouvé. Tu peux tout effacer sur cet appareil, puis {linked ? 'retrouver tes données avec un code donné par ton autre appareil relié. Sans autre appareil relié, il faut une sauvegarde.' : 'restaurer ta dernière sauvegarde dans Réglages.'}</p>
+          {failed && <p role="alert" className="mt-2 font-medium text-alert">Impossible d’effacer pour l’instant. Réessaie.</p>}
+          <DangerButton onConfirm={async () => { if (!(await wipe())) return setFailed(true); void clearPin(); location.hash = '' }}>Tout effacer et recommencer</DangerButton>
         </div>
       )}
     </main>

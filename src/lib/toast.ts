@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { pickShared, revert } from './merge'
 import { useStore } from './store'
 
 interface Toast { id: number; text: string; undo?: () => void }
@@ -16,15 +17,22 @@ export function undoLast() {
   return true
 }
 
-/** Exécute une action, l'annonce, et propose de revenir à l'état d'avant. */
+/** Exécute une action, l'annonce, et propose de la défaire. Ce qui est arrivé d'un autre appareil depuis reste. */
 export function withUndo(action: () => void, text: string | (() => string)) {
-  const { avatar, categories, txs, recurring, goals } = useStore.getState()
+  const before = useStore.getState()
   action()
+  const after = useStore.getState()
   useToast.setState({
     toast: {
       id: ++count,
       text: typeof text === 'string' ? text : text(),
-      undo: () => { useStore.getState().patch({ avatar, categories, txs, recurring, goals }); hideToast() },
+      undo: () => {
+        const now = useStore.getState()
+        const untouched = (['avatar', 'categories', 'txs', 'recurring', 'goals'] as const).every((k) => now[k] === after[k])
+        const { avatar, categories, txs, recurring, goals } = untouched ? before : revert(pickShared(before), pickShared(after), pickShared(now))
+        now.patch({ avatar, categories, txs, recurring, goals })
+        hideToast()
+      },
     },
   })
 }

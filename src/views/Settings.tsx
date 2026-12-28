@@ -1,19 +1,21 @@
-import { Archive, Camera, ChevronDown, Download, FileSpreadsheet, FolderOpen, History, Keyboard, Lock, MonitorSmartphone, Palette, Repeat, Upload, UserRound, type LucideIcon } from 'lucide-react'
+import { Archive, Camera, ChevronDown, Download, FileSpreadsheet, FolderOpen, History, Keyboard, Lock, Link2, MonitorSmartphone, Palette, Repeat, Upload, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AvatarSheet, pickImage, type Picked } from '../components/AvatarSheet'
 import { PinSheet } from '../components/Pin'
 import { RecurringList } from '../components/forms'
+import { extent, extentOf, SyncPanel, SyncState, wipe } from '../components/Sync'
 import { Avatar, DangerButton, Field, Segmented } from '../components/ui'
 import { parseBackup, toCsv } from '../lib/budget'
 import { backupName, desktop, idFromFile } from '../lib/backup'
-import { dayLabel, shortDate, today } from '../lib/dates'
+import { dayLabel, iso, today } from '../lib/dates'
 import { backupIsOld, exportFile, isInstalled, lastBackup, noteBackup } from '../lib/files'
 import { CURRENCIES } from '../lib/format'
 import { clearPin, lockNow, useLock } from '../lib/lock'
 import { useStore } from '../lib/store'
+import { previousCopies, syncAvailable, useSync, type PreviousCopy } from '../lib/sync'
 import { TINTS } from '../lib/tints'
 import { useToast, withUndo } from '../lib/toast'
-import type { Data, Tint, Tx } from '../lib/types'
+import type { Data, Tint } from '../lib/types'
 import { useMedia } from './Journal'
 
 /** `state` : toujours affiché. `brief` : résumé vu sur téléphone, où les parties sont repliées pour tenir sur un écran. */
@@ -37,21 +39,18 @@ function Block({ title, icon: Icon, tint, state, brief, start = false, children 
   )
 }
 
-/** « 143 opérations, jusqu’au 3 déc. 2026 » */
-const lastDay = (txs: Tx[]) => txs.reduce((d, t) => (t.date > d ? t.date : d), '')
-const extent = (txs: Tx[]) => {
-  const last = lastDay(txs)
-  return `${txs.length} opération${txs.length > 1 ? 's' : ''}${last ? `, jusqu’au ${shortDate(last)} ${last.slice(0, 4)}` : ''}`
-}
-
 export function Settings() {
   const s = useStore()
   const { enabled } = useLock()
+  const linked = useSync((x) => x.linked && x.status !== 'stopped')
   const [pin, setPinMode] = useState<'create' | 'change' | 'remove' | null>(null)
   const [pending, setPending] = useState<{ id: string; data: Omit<Data, 'ready'> } | null>(null)
   const [saves, setSaves] = useState<string[]>([])
   const refresh = () => { void desktop?.listBackups().then(setSaves).catch(() => setSaves([])) }
   useEffect(refresh, [])
+  // Relu après chaque liaison : rejoindre met de côté ce qui était ici.
+  const [copies, setCopies] = useState<PreviousCopy[]>([])
+  useEffect(() => { if (syncAvailable) void previousCopies().then(setCopies).catch(() => {}) }, [linked])
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [photoError, setPhotoError] = useState(false)
@@ -161,8 +160,9 @@ export function Settings() {
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-4 min-[1180px]:gap-5">
       <Block title="Opérations répétées chaque mois" icon={Repeat} tint="pistache" brief={s.recurring.length ? `${s.recurring.length} en cours` : 'Aucune pour l’instant'}><RecurringList /></Block>
+      {syncAvailable && <Block title="Relier mes appareils" icon={Link2} tint="rose" state={<SyncState />}><SyncPanel /></Block>}
       <Block title="Sauvegarde" icon={Archive} tint="ciel" state={last ? `Dernière sur cet ordinateur : ${last}` : backupIsOld() ? 'Pense à faire une sauvegarde' : done ? `Dernière : ${dayLabel(done).toLowerCase()}` : undefined} brief="Garder ou retrouver tes données" start={backupIsOld()}>
-        <p className="mb-3 text-soft">Tes données ne sont que sur cet appareil. S’il est perdu, seule une sauvegarde les ramène.</p>
+        <p className="mb-3 text-soft">{linked ? 'Une suppression faite par erreur se répète sur tes autres appareils. Seule une sauvegarde permet alors de revenir en arrière.' : 'Tes données ne sont que sur cet appareil. S’il est perdu, seule une sauvegarde les ramène.'}</p>
         <ul className="mb-4 space-y-1.5 text-soft">
           <li><strong className="text-ink">Sauvegarder</strong> crée un fichier avec tout ce que contient l’app. Garde-le ailleurs que sur cet appareil. Ton code ne le protège pas.</li>
           <li><strong className="text-ink">Restaurer</strong> relit ce fichier, ici ou sur un autre appareil. Rien n’est remplacé sans ton accord.</li>
@@ -183,12 +183,28 @@ export function Settings() {
           <div ref={box} role="group" aria-label="Restaurer cette sauvegarde ?" className="mt-4 rounded-2xl bg-page p-4">
             <p className="font-bold break-words">{pending.id}</p>
             <dl className="mt-2 mb-3 space-y-1">
-              <div><dt className="inline text-soft">Dans ce fichier : </dt><dd className="inline font-medium">{extent(pending.data.txs)}</dd></div>
-              <div><dt className="inline text-soft">Dans l’app : </dt><dd className="inline font-medium">{extent(s.txs)}</dd></div>
+              <div><dt className="inline text-soft">Dans ce fichier : </dt><dd className="inline font-medium">{extent(extentOf(pending.data.txs))}</dd></div>
+              <div><dt className="inline text-soft">Dans l’app : </dt><dd className="inline font-medium">{extent(extentOf(s.txs))}</dd></div>
             </dl>
-            <p className="mb-3">{lastDay(s.txs) > lastDay(pending.data.txs) && <strong className="text-alert">Ce fichier est plus ancien que tes données actuelles. </strong>}Il remplacera tout ce qui est dans l’app.</p>
+            <p className="mb-3">{extentOf(s.txs).last > extentOf(pending.data.txs).last && <strong className="text-alert">Ce fichier est plus ancien que tes données actuelles. </strong>}Il remplacera tout ce qui est dans l’app{linked && ', ici et sur tes autres appareils'}.</p>
             <button className="btn btn-main" onClick={() => restore(pending.data)}>Remplacer mes données</button>
             <button className="btn" onClick={() => setPending(null)}>Annuler</button>
+          </div>
+        )}
+        {copies.length > 0 && (
+          <div className="mt-6">
+            <h3 className="font-bold">Versions remplacées en reliant cet appareil</h3>
+            <ul className="mt-1 divide-y divide-line">
+              {copies.map((c) => {
+                const day = dayLabel(iso(new Date(c.at)))
+                return (
+                  <li key={c.at} className="flex items-center gap-3 py-2">
+                    <span className="min-w-0 flex-1"><span className="block font-medium">{day}</span><span className="block text-sm text-soft">{extent(c.extent)}</span></span>
+                    <button className="btn btn-quiet px-4 text-sm" aria-label={`Restaurer la version du ${day}`} onClick={() => void load(`Version remplacée, ${day.toLowerCase()}`, async () => c.json)}><History size={17} />Restaurer</button>
+                  </li>
+                )
+              })}
+            </ul>
           </div>
         )}
         {desktop && (
@@ -221,7 +237,7 @@ export function Settings() {
           <ul className="space-y-3">
             <li><strong>iPhone et iPad :</strong> ouvre cette page dans Safari, touche Partager, puis « Sur l’écran d’accueil ».</li>
             <li><strong>Mac :</strong> ouvre cette page dans Safari, menu Fichier, puis « Ajouter au Dock ».</li>
-            <li>L’app installée démarre vide. Pour y retrouver tes données, touche Sauvegarder ici, puis Restaurer dans l’app installée.</li>
+            <li>L’app installée démarre vide. {linked ? 'Pour y retrouver tes données, touche « J’ai déjà Épingle sur un autre appareil » et saisis un code donné ici.' : 'Pour y retrouver tes données, touche Sauvegarder ici, puis Restaurer dans l’app installée.'}</li>
           </ul>
         </Block>
       )}
@@ -229,8 +245,8 @@ export function Settings() {
       </div>
       <section className="mt-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 rounded-[1.75rem] border-2 border-alert/40 p-5 sm:p-6">
         <div className="min-w-0"><h2 className="text-xl font-bold">Repartir de zéro</h2>
-        <p className="mt-1 text-soft">Efface tout de cet appareil : opérations, budgets et envies. Sans sauvegarde, tu ne pourras pas revenir en arrière.</p></div>
-        <div className="max-sm:-ml-5"><DangerButton onConfirm={() => { s.reset(); void clearPin(); location.hash = '' }}>Tout effacer</DangerButton></div>
+        <p className="mt-1 text-soft">{linked ? 'Efface tout de cet appareil et le délie. Tes autres appareils reliés ne changent pas : l’un d’eux pourra te donner un code pour tout retrouver. Si c’est le seul relié, fais d’abord une sauvegarde.' : 'Efface tout de cet appareil : opérations, budgets et envies. Sans sauvegarde, tu ne pourras pas revenir en arrière.'}</p></div>
+        <div className="max-sm:-ml-5"><DangerButton onConfirm={async () => { if (await wipe()) { void clearPin(); location.hash = '' } }}>Tout effacer</DangerButton></div>
       </section>
     </div>
   )

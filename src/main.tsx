@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './App'
+import { startSync } from './lib/sync'
 import './index.css'
 
 // Hors ligne sur le web et l'iPhone. L'app de bureau embarque déjà ses fichiers.
@@ -19,4 +20,5 @@ if (location.protocol !== 'app:') {
   })
 }
 
+startSync()
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

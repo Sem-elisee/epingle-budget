@@ -6,16 +6,21 @@ export const uid = () =>
 
 const sum = <T,>(list: T[], f: (x: T) => number) => list.reduce((n, x) => n + f(x), 0)
 
+/** Opération automatique d'un mois. Même identifiant sur tous les appareils : elle ne peut pas être doublée. */
+export const autoTx = (r: Recurring, month: string): Tx => ({
+  id: `${r.id}:${month}`, type: r.type, amount: r.amount, categoryId: r.categoryId,
+  note: r.note, date: dayInMonth(month, r.day), recurringId: r.id,
+})
+
 /** Enregistre les opérations récurrentes échues, y compris celles des mois où l'app est restée fermée. */
-export function postRecurring(recurring: Recurring[], today: string): { recurring: Recurring[]; created: Tx[] } {
+export function postRecurring(recurring: Recurring[], today: string, txs: Tx[] = []): { recurring: Recurring[]; created: Tx[] } {
   const created: Tx[] = []
+  const known = new Set(txs.map((t) => t.id))
   const next = recurring.map((r) => {
     let month = r.nextMonth
     while (dayInMonth(month, r.day) <= today) {
-      created.push({
-        id: uid(), type: r.type, amount: r.amount, categoryId: r.categoryId,
-        note: r.note, date: dayInMonth(month, r.day), recurringId: r.id,
-      })
+      const t = autoTx(r, month)
+      if (!known.has(t.id)) created.push(t)
       month = addMonths(month, 1)
     }
     return month === r.nextMonth ? r : { ...r, nextMonth: month }
@@ -29,13 +34,16 @@ export const upcoming = (recurring: Recurring[], month: string) =>
 
 export const saved = (goal: Goal) => sum(goal.deposits, (d) => d.amount)
 
+/** Un seul retour d'argent par envie, même demandé sur deux appareils. */
+export const refundId = (goalId: string) => `${goalId}:rendu`
+
 /** Retire une envie du tableau sans réécrire l'historique. `refund` rend l'argent au mois en cours. */
 export function archiveGoal(goals: Goal[], id: string, refund: boolean, date: string): Goal[] {
   return goals.flatMap((g) => {
     if (g.id !== id) return [g]
     if (!g.deposits.length) return []
     const have = saved(g)
-    const deposits = refund && have > 0 ? [...g.deposits, { id: uid(), amount: -have, date }] : g.deposits
+    const deposits = refund && have > 0 ? [...g.deposits, { id: refundId(g.id), amount: -have, date }] : g.deposits
     return [{ ...g, deposits, photo: undefined, done: true }]
   })
 }

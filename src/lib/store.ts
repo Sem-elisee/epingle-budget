@@ -1,8 +1,9 @@
-import { del, get, set } from 'idb-keyval'
+import { createStore, del, get } from 'idb-keyval'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { archiveGoal, postRecurring, uid } from './budget'
 import { addMonths, dayInMonth, monthOf, today } from './dates'
+import { openDisk, type Committed } from './disk'
 import type { Category, Data, Goal, Recurring, Scene, Tint, Tx } from './types'
 
 const cat = (id: string, name: string, scene: Scene, tint: Tint, budget = 0, type: Category['type'] = 'expense'): Category =>
@@ -36,14 +37,55 @@ export const useDisk = create<{ saveFailed: boolean; loadFailed: boolean }>()(()
 
 const tabs = 'BroadcastChannel' in globalThis ? new BroadcastChannel('epingle') : null
 
-async function write(key: string, value: string) {
+/** Même base que celle d'idb-keyval par défaut, avec accès aux transactions. */
+export const db = createStore('keyval-store', 'keyval')
+const KEY = 'epingle'
+
+/** Vrai pendant qu'une fusion est appliquée : ce n'est pas un changement fait par la personne. */
+export const applying = { now: false }
+
+const disk = openDisk<Store>({
+  transact: (key, job) => db('readwrite', (s) => new Promise<void>((resolve, reject) => {
+    s.transaction.oncomplete = () => resolve()
+    s.transaction.onerror = s.transaction.onabort = () => reject(s.transaction.error)
+    const entry = key === null ? null : s.get(key), data = s.get(KEY)
+    data.onsuccess = () => {
+      try {
+        const puts = job(data.result ?? null, entry?.result)
+        for (const [k, v] of puts?.entries ?? []) s.put(v, k)
+        if (puts?.data !== undefined) s.put(puts.data, KEY)
+      } catch (e) { reject(e); s.transaction.abort() }
+    }
+  })),
+  state: () => useStore.getState(),
+  apply: (d, merged) => {
+    applying.now = merged
+    try { useStore.setState(d) } finally { applying.now = false }
+  },
+  told: () => tabs?.postMessage('saved'),
+})
+
+/** Enregistre ce qui est à l'écran et reçoit ce qu'un autre onglet a écrit. Un échec se voit dans useDisk, et un nouvel essai part tout seul. */
+let again: ReturnType<typeof setTimeout> | undefined
+export async function save(): Promise<void> {
+  // Pas encore chargé : l'écran vide n'est pas un changement.
+  if (!useStore.persist.hasHydrated() && !useDisk.getState().loadFailed) return
+  clearTimeout(again)
   try {
-    await set(key, value).catch(() => set(key, value))
+    await disk.flush().catch(() => disk.flush())
     useDisk.setState({ saveFailed: false })
-    tabs?.postMessage('saved')
   } catch {
     useDisk.setState({ saveFailed: true })
+    clearTimeout(again)
+    again = setTimeout(() => void save(), 15_000)
   }
+}
+
+/** Voir openDisk().commit. Lève une erreur si le stockage refuse : rien n'a alors changé. */
+export async function commitShared(...args: Parameters<typeof disk.commit>): Promise<Committed> {
+  const result = await disk.commit(...args)
+  if (result === 'ok') useDisk.setState({ saveFailed: false })
+  return result
 }
 
 interface Setup { name: string; currency: string; income: number; payday: number; picks: string[] }
@@ -86,16 +128,28 @@ export const useStore = create<Store>()(
       },
       startDemo: () => { setState({ ...demo(), ready: true }); getState().sync() },
       sync: () => {
-        const { recurring, created } = postRecurring(getState().recurring, today())
-        if (created.length) setState((s) => ({ recurring, txs: [...s.txs, ...created] }))
+        const { recurring, created } = postRecurring(getState().recurring, today(), getState().txs)
+        if (recurring.some((r, i) => r !== getState().recurring[i])) setState((s) => ({ recurring, txs: [...s.txs, ...created] }))
       },
-      saveTx: (t) => setState((s) => ({ txs: upsert(s.txs, t) })),
+      saveTx: (t) => setState((s) => {
+        // « Déjà payé » : même identifiant que l'opération automatique de ce mois, pour que deux appareils ne la comptent pas deux fois.
+        const r = t.date === today() && !s.txs.some((x) => x.id === t.id) && s.recurring.find((x) => x.id === t.recurringId && x.nextMonth <= monthOf(t.date))
+        const id = r ? `${r.id}:${r.nextMonth}` : t.id
+        return { txs: upsert(s.txs, s.txs.some((x) => x.id === id) ? t : { ...t, id }) }
+      }),
       removeTx: (id) => setState((s) => ({ txs: s.txs.filter((t) => t.id !== id) })),
       addRecurring: (r, from) => {
         setState((s) => ({ recurring: [...s.recurring, { ...r, id: uid(), nextMonth: from }] }))
         getState().sync()
       },
-      saveRecurring: (r) => { setState((s) => ({ recurring: upsert(s.recurring, r) })); getState().sync() },
+      // Un formulaire ouvert avant une synchronisation ne ramène pas en arrière ce qui est arrivé entre-temps.
+      saveRecurring: (r) => {
+        setState((s) => {
+          const now = s.recurring.find((x) => x.id === r.id)
+          return { recurring: upsert(s.recurring, now && now.nextMonth > r.nextMonth ? { ...r, nextMonth: now.nextMonth } : r) }
+        })
+        getState().sync()
+      },
       removeRecurring: (id) => setState((s) => ({ recurring: s.recurring.filter((r) => r.id !== id) })),
       saveCategory: (c) => setState((s) => ({ categories: upsert(s.categories, c) })),
       removeCategory: (id) => setState((s) => {
@@ -103,7 +157,7 @@ export const useStore = create<Store>()(
         const move = <T extends { categoryId: string }>(x: T) => (x.categoryId === id ? { ...x, categoryId: 'autre' } : x)
         return { categories: s.categories.filter((c) => c.id !== id), txs: s.txs.map(move), recurring: s.recurring.map(move) }
       }),
-      saveGoal: (g) => setState((s) => ({ goals: upsert(s.goals, g) })),
+      saveGoal: (g) => setState((s) => ({ goals: upsert(s.goals, { ...g, deposits: s.goals.find((x) => x.id === g.id)?.deposits ?? g.deposits }) })),
       removeGoal: (id, refund) => setState((s) => ({ goals: archiveGoal(s.goals, id, refund, today()) })),
       deposit: (goalId, amount) => setState((s) => ({
         goals: s.goals.map((g) => g.id === goalId ? { ...g, deposits: [...g.deposits, { id: uid(), amount, date: today() }] } : g),
@@ -112,20 +166,23 @@ export const useStore = create<Store>()(
       reset: () => setState({ ...empty }),
     }),
     {
-      name: 'epingle',
+      name: KEY,
       version: 1,
       onRehydrateStorage: () => (_, error) => { if (error) useDisk.setState({ loadFailed: true }) },
+      // Une photo retirée dans un autre onglet est absente du disque : elle doit l'être ici aussi.
+      merge: (saved, current) => (saved ? { ...current, avatar: undefined, ...saved } : current),
       storage: createJSONStorage(() => ({
-        getItem: async (k) => (await get<string>(k)) ?? null,
-        setItem: write,
-        removeItem: (k) => del(k),
+        getItem: async (k) => { const text = (await get<string>(k, db)) ?? null; disk.loaded(text); return text },
+        setItem: () => save(),
+        removeItem: (k) => del(k, db),
       })),
     },
   ),
 )
 
-// Un autre onglet a enregistré : on relit pour ne pas écraser ses changements.
-tabs?.addEventListener('message', () => { void useStore.persist.rehydrate() })
+// Un autre onglet a enregistré : ses changements s'ajoutent à ceux d'ici. Reçu pendant le chargement, le message attend la fin.
+tabs?.addEventListener('message', () => void save())
+useStore.persist.onFinishHydration(() => void save())
 
 function demo(): Omit<Data, 'ready'> {
   const now = monthOf(today())
