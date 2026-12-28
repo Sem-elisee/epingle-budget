@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { TINTS } from '../lib/tints'
 import type { Scene, Tint } from '../lib/types'
 
@@ -31,7 +31,7 @@ const DRAW: Record<Scene, (c: P) => ReactElement> = {
   ),
   transport: ({ a, d }) => (
     <>
-      <circle cx="54" cy="70" r="28" fill={W} />
+      <circle cx="54" cy="96" r="28" fill={W} />
       <path d="M0 148c40-46 78-40 108-12s60 20 92-14v118H0Z" fill={a} />
       <path d="M62 240c0-44 74-46 74-78 0-20-26-22-26-38h16c4 16 40 14 40 42 0 34-40 40-36 74Z" fill={d} />
       <path d="M97 232c4-24 30-30 44-48" stroke={W} strokeWidth="4" strokeDasharray="11 10" fill="none" />
@@ -71,7 +71,7 @@ const DRAW: Record<Scene, (c: P) => ReactElement> = {
   ),
   shopping: ({ a, d, bg }) => (
     <>
-      <circle cx="42" cy="66" r="32" fill={W} />
+      <circle cx="42" cy="92" r="32" fill={W} />
       <path d="M44 96h122l14 144H30Z" fill={a} />
       <path d="M74 124V84a31 31 0 0 1 62 0v40" stroke={d} strokeWidth="8" fill="none" strokeLinecap="round" />
       <path d="M36 176c30-22 44 14 70 0s42-16 67-2l7 66H30Z" fill={d} />
@@ -149,13 +149,98 @@ export function Art({ scene, tint, photo }: { scene: Scene; tint: Tint; photo?: 
  * Le principe d'Épingle : la couleur, c'est ce qui reste.
  * `level` va de 0 (vide, image délavée) à 1 (pleine couleur) et se remplit par le bas.
  */
-export function LevelArt({ level, ...art }: { level: number; scene: Scene; tint: Tint; photo?: string }) {
+function Level({ level, children }: { level: number; children: ReactNode }) {
   const l = Math.min(1, Math.max(0, level))
   return (
     <>
-      <div className="washed absolute inset-0"><Art {...art} /></div>
-      <div className="level absolute inset-0" style={{ clipPath: `inset(${((1 - l) * 100).toFixed(1)}% 0 0 0)` }}><Art {...art} /></div>
+      <div className="washed absolute inset-0">{children}</div>
+      <div className="level absolute inset-0" style={{ clipPath: `inset(${((1 - l) * 100).toFixed(1)}% 0 0 0)` }}>{children}</div>
       {l > 0.02 && l < 0.98 && <div className="level-line absolute inset-x-0 h-[3px] bg-white" style={{ bottom: `${l * 100}%` }} />}
     </>
+  )
+}
+
+export function LevelArt({ level, ...art }: { level: number; scene: Scene; tint: Tint; photo?: string }) {
+  return <Level level={level}><Art {...art} /></Level>
+}
+
+const fir = (x: number, y: number, k: number, fill: string) =>
+  <path key={x} transform={`translate(${x} ${y}) scale(${k})`} d="M0-104 26-62H15L36-28H22L46 8H7v18H-7V8h-39l24-36h-14l21-34h-11Z" fill={fill} />
+const tree = (x: number, y: number, k: number, trunk: string, crown: string, dots?: string) => (
+  <g key={x} transform={`translate(${x} ${y}) scale(${k})`}>
+    <path d="M0 10V-74M0-30l24-24M0-18l-22-22" stroke={trunk} strokeWidth="9" strokeLinecap="round" />
+    <g fill={crown}><circle cx="-26" cy="-66" r="30" /><circle cx="28" cy="-72" r="32" /><circle cy="-102" r="34" /></g>
+    {dots && <g fill={dots}><circle cx="-30" cy="-72" r="6" /><circle cx="-6" cy="-112" r="6" /><circle cx="18" cy="-88" r="6" /><circle cx="38" cy="-64" r="6" /><circle cx="-10" cy="-60" r="6" /></g>}
+  </g>
+)
+
+/**
+ * Paysages du mois, dans un cadre de 1200 × 375 calé en bas à droite.
+ * Le nuage du montant couvre le haut à gauche : les détails vivent à droite de x = 880 ou sous y = 230.
+ * Sur téléphone, l'astre toucherait le nuage, blanc lui aussi : il est masqué.
+ */
+const SEASONS: ((c: P) => ReactElement)[] = [
+  // Hiver
+  ({ a, d, bg }) => (
+    <>
+      <circle className="max-sm:hidden" cx="1112" cy="118" r="44" fill={W} />
+      <path d="M-60 375 190 190 460 375ZM540 375 840 140l130 135 80-85 230 185Z" fill={a} />
+      <path d="m190 190-64 48 30 12 30-20 32 24 41-17ZM840 140l-67 53 32 16 30-24 28 24 33-12ZM1050 190l-40 42 24 10 20-16 22 18 32-7Z" fill={W} />
+      <path d="M0 344c240-6 430 8 620-20s380-64 580-22v73H0Z" fill={W} />
+      <path d="M0 352c220-30 420 10 640-4s380-26 560 0v27H0Z" fill={d} />
+      {fir(662, 320, 0.62, d)}{fir(720, 330, 0.85, d)}{fir(905, 318, 0.9, d)}{fir(962, 330, 1.2, d)}{fir(1160, 324, 1.05, d)}
+      <path d="M1030 274h72v54h-72Z" fill={a} /><path d="m1018 280 48-42 48 42Z" fill={d} /><rect x="1055" y="290" width="22" height="22" fill={bg} />
+      <g fill={W}><circle cx="600" cy="120" r="7" /><circle cx="690" cy="196" r="5" /><circle cx="930" cy="110" r="7" /><circle cx="1010" cy="146" r="5" /><circle cx="1176" cy="190" r="6" /><circle cx="470" cy="210" r="5" /></g>
+    </>
+  ),
+  // Printemps
+  ({ a, d, bg }) => (
+    <>
+      <circle className="max-sm:hidden" cx="1040" cy="136" r="52" fill={W} />
+      <path d="M0 300c140-70 300-70 470 0s290-70 440-54 210 40 290-14v143H0Z" fill={a} />
+      {tree(940, 278, 1, d, W, a)}{tree(1130, 268, 1.25, d, W, a)}{tree(690, 280, 0.62, d, W, a)}{tree(60, 288, 0.8, d, W, a)}
+      <path d="M0 342c180-44 380-40 560-8s400-52 640-22v63H0Z" fill={d} />
+      <path d="M620 366v-22M800 362v-24M1030 354v-24M1076 360v-20M860 368v-18" stroke={bg} strokeWidth="4" strokeLinecap="round" />
+      <g fill={W}><circle cx="620" cy="340" r="7" /><circle cx="800" cy="334" r="7" /><circle cx="1030" cy="326" r="7" /><circle cx="1076" cy="336" r="7" /><circle cx="860" cy="346" r="7" /></g>
+      <path d="M850 124q11-12 20 0 9-12 20 0M896 164q8-9 15 0 7-9 15 0" stroke={d} strokeWidth="5" fill="none" strokeLinecap="round" />
+    </>
+  ),
+  // Été
+  ({ a, d, bg }) => (
+    <>
+      <circle className="max-sm:hidden" cx="1096" cy="150" r="66" fill={W} />
+      <path d="M0 250c50-18 100-18 150 0s100 18 150 0 100-18 150 0 100 18 150 0 100-18 150 0 100 18 150 0 100-18 150 0 100 18 150 0v125H0Z" fill={a} />
+      <path d="M730 256v-60c18 14 28 34 30 60Z" fill={d} /><path d="M700 262h60c-5 14-12 18-30 18s-25-4-30-18Z" fill={W} />
+      <path d="M886 262h134c-10 30-28 40-68 40s-56-10-66-40Z" fill={W} /><path d="M946 254V122c-42 32-62 70-66 132ZM960 254V150c32 22 50 58 54 104Z" fill={d} />
+      <path d="M0 300c50-16 100-16 150 0s100 16 150 0 100-16 150 0 100 16 150 0 100-16 150 0 100 16 150 0 100-16 150 0 100 16 150 0v75H0Z" fill={d} />
+      <path d="M640 346c24-10 44-10 68 0s44 10 68 0M1040 342c20-10 38-10 58 0s38 10 58 0M120 346c24-10 44-10 68 0s44 10 68 0" stroke={bg} strokeWidth="5" fill="none" strokeLinecap="round" />
+    </>
+  ),
+  // Automne
+  ({ a, d, bg }) => (
+    <>
+      <circle className="max-sm:hidden" cx="1030" cy="178" r="72" fill={W} />
+      <path d="M0 290c160-60 330-54 500 0s300-66 440-44 180 26 260-20v149H0Z" fill={a} />
+      {tree(930, 290, 1.05, d, a, bg)}{tree(1140, 286, 1.35, a, d, bg)}{tree(690, 288, 0.6, a, d)}{tree(80, 286, 0.8, a, d)}
+      <path d="M0 346c200-40 400-36 580-10s400-40 620-16v55H0Z" fill={d} />
+      <path d="M1010 344c4-26 26-36 48-32-2 24-22 38-48 32ZM760 358c0-20 16-30 34-28 0 20-14 32-34 28ZM610 364c0-16 12-24 28-22 0 16-12 26-28 22Z" fill={bg} />
+      <path d="M856 150c0-20 16-30 34-28 0 20-14 32-34 28ZM1030 140c-18-6-24-22-16-38 18 6 24 24 16 38ZM800 214c-14-6-20-18-14-32 16 6 20 20 14 32Z" fill={d} />
+    </>
+  ),
+]
+/** De janvier à décembre. */
+const MONTH_TINTS: Tint[] = ['lilas', 'rose', 'pistache', 'lilas', 'rose', 'ciel', 'citron', 'orange', 'pistache', 'orange', 'citron', 'ciel']
+
+/** La grande épingle du mois : un paysage de saison, avec la même règle de couleur que les autres. */
+export function MonthArt({ month, level }: { month: string; level: number }) {
+  const m = Number(month.slice(5))
+  const c = TINTS[MONTH_TINTS[m - 1]]
+  return (
+    <Level level={level}>
+      <svg viewBox="0 0 1200 375" preserveAspectRatio="xMaxYMax slice" className="absolute inset-0 size-full" aria-hidden="true">
+        <rect width="1200" height="375" fill={c.bg} />
+        {SEASONS[Math.floor((m % 12) / 3)](c)}
+      </svg>
+    </Level>
   )
 }

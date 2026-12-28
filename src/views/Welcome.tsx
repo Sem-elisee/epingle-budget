@@ -1,5 +1,6 @@
+import { Check } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Art } from '../components/Art'
+import { LevelArt } from '../components/Art'
 import { Field } from '../components/ui'
 import { isInstalled, markBackup } from '../lib/files'
 import { CURRENCIES, parseMoney } from '../lib/format'
@@ -29,25 +30,31 @@ export function Welcome() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-16 sm:pt-16">
-      <img src="./logo.svg" alt="" className="mb-6 size-16 rounded-2xl" />
-      <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-7xl">Ton budget, épinglé au mur</h1>
-      <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
-      <form noValidate onSubmit={submit} className="mt-10 space-y-8">
-        <div>
+    <main className="mx-auto max-w-3xl px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-16 sm:px-8 sm:pt-12 lg:grid lg:max-w-7xl lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 xl:gap-x-20">
+      <div>
+      <img src="./logo.svg" alt="" className="mb-5 size-14 rounded-2xl" />
+      <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-6xl xl:text-7xl">Ton budget, épinglé au mur</h1>
+      <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
+      </div>
+      <form noValidate onSubmit={submit} className="mt-9 space-y-8 lg:contents">
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <h2 className="mb-3 text-xl font-bold">Choisis tes premières épingles</h2>
-          <div role="group" aria-label="Budgets de départ" className="grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4">
+          <div role="group" aria-label="Budgets de départ" className="grid grid-cols-3 gap-x-2 gap-y-4 min-[370px]:grid-cols-4 sm:gap-4 lg:grid-cols-3 lg:gap-5 xl:grid-cols-4">
             {STARTERS.map((s) => {
               const on = picks.includes(s.id)
               return (
-                <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicks(on ? picks.filter((p) => p !== s.id) : [...picks, s.id])} className="text-left">
-                  <span className={`relative block aspect-[5/6] overflow-hidden rounded-3xl ${on ? 'ring-3 ring-ink ring-offset-3 ring-offset-page' : 'opacity-45'}`}><Art scene={s.scene} tint={s.tint} /></span>
-                  <span className="mt-2 block text-sm font-semibold">{s.name}</span>
+                <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicks(on ? picks.filter((p) => p !== s.id) : [...picks, s.id])} className="self-start text-left">
+                  <span className="relative block aspect-[5/6] overflow-hidden rounded-2xl sm:rounded-3xl">
+                    <LevelArt level={on ? 1 : 0} scene={s.scene} tint={s.tint} />
+                    <span className={`absolute right-2 bottom-2 grid size-6 place-items-center rounded-full sm:size-8 ${on ? 'bg-ink text-page' : 'border-2 border-soft bg-page'}`}>{on && <Check size={17} strokeWidth={3} />}</span>
+                  </span>
+                  <span className={`mt-2 block text-xs font-semibold sm:text-sm ${on ? '' : 'text-soft'}`}>{s.name}</span>
                 </button>
               )
             })}
           </div>
         </div>
+        <div className="space-y-6 lg:mt-8">
         <Field label="Ton prénom ou nom" hint="Facultatif. Sert à nommer tes sauvegardes.">
           <input className="field" maxLength={30} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -66,8 +73,9 @@ export function Welcome() {
           <button className="btn btn-main px-7">Créer mon tableau</button>
           <button type="button" className="btn btn-quiet" onClick={() => { markBackup(); startDemo() }}>Voir un exemple rempli</button>
         </div>
-        {!installed && <p className="max-w-xl rounded-2xl bg-field p-4 text-sm"><strong>Sur iPhone ou Mac, installe l’app avant de commencer.</strong> Dans Safari : Partager, puis « Sur l’écran d’accueil » (iPhone) ou Fichier, puis « Ajouter au Dock » (Mac). L’app installée a son propre espace : ce que tu saisis ici n’y apparaîtra pas.</p>}
+        {!installed && <p className="max-w-xl rounded-2xl bg-field p-4 text-sm"><strong>Sur iPhone ou Mac, installe l’app avant de commencer.</strong> Dans Safari : Partager, puis « Sur l’écran d’accueil » (iPhone) ou Fichier, puis « Ajouter au Dock » (Mac). L’app installée a son propre espace : ce que tu saisis ici n’y apparaîtra pas.</p>}
         <p className="text-sm text-soft">Tout reste sur cet appareil. Pas de compte, pas de pub.</p>
+        </div>
       </form>
     </main>
   )

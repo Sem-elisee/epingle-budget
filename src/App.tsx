@@ -130,19 +130,19 @@ export function App() {
 
   return (
     <div className="lg:pl-52">
-      <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-52 lg:border-t-0 lg:border-r lg:px-4 lg:py-7">
-        <p className="mb-7 hidden items-center gap-2.5 px-2 font-display text-2xl font-extrabold tracking-tight lg:flex"><img src="./logo.svg" alt="" className="size-10 rounded-xl" />Épingle</p>
-        <div className="mx-auto grid max-w-lg grid-cols-5 items-center lg:flex lg:flex-col lg:items-stretch lg:gap-1">
+      <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:flex lg:w-52 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:bg-field lg:px-3.5 lg:py-7">
+        <p className="mb-8 hidden items-center gap-2.5 px-2 font-display text-2xl font-extrabold tracking-tight lg:flex"><img src="./logo.svg" alt="" className="size-10 rounded-xl" />Épingle</p>
+        <div className="mx-auto grid max-w-lg grid-cols-5 items-center lg:mx-0 lg:flex lg:max-w-none lg:flex-1 lg:flex-col lg:items-stretch lg:gap-1.5">
           {TABS.map(([id, label, Icon], i) => (
             <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}
-              className={`flex min-h-15 flex-col items-center justify-center gap-1 text-[.7rem] font-semibold lg:min-h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-full lg:px-4 lg:text-base ${i > 1 ? 'order-3 lg:order-none' : ''} ${tab === id ? 'text-ink lg:bg-ink lg:text-page' : 'text-soft lg:hover:bg-field'}`}>
-              <Icon size={22} strokeWidth={tab === id ? 2.6 : 2} />{label}
+              className={`flex min-h-15 flex-col items-center justify-center gap-0.5 text-[.7rem] font-semibold min-[360px]:text-xs lg:min-h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-full lg:px-4 lg:text-base ${i > 1 ? 'order-3 lg:order-none' : ''} ${tab === id ? 'text-ink lg:bg-ink lg:text-page' : 'text-soft lg:hover:bg-page lg:hover:text-ink'}`}>
+              <span className="panels-tab-icon"><Icon size={22} strokeWidth={tab === id ? 2.5 : 2} /></span>{label}
             </a>
           ))}
-          <button className="btn btn-main order-2 mx-auto size-13 p-0! lg:order-none lg:mx-0 lg:mt-5 lg:h-12 lg:w-full" aria-label="Ajouter une opération" title="Ajouter (N)" onClick={() => setSheet({ kind: 'tx' })}>
+          <button className="btn btn-main panels-add order-2 mx-auto size-14 p-0! lg:order-none lg:mx-0 lg:mt-5 lg:h-13 lg:w-full" aria-label="Ajouter une opération" title="Ajouter (N)" onClick={() => setSheet({ kind: 'tx' })}>
             <Plus size={24} /><span className="hidden lg:inline">Ajouter</span>
           </button>
-          {enabled && <button className="btn btn-quiet mt-1 hidden lg:flex" title="Verrouiller (L)" onClick={lockNow}><Lock size={18} />Verrouiller</button>}
+          {enabled && <button className="btn mt-auto hidden text-soft hover:bg-page hover:text-ink lg:flex" title="Verrouiller (L)" onClick={lockNow}><Lock size={18} />Verrouiller</button>}
         </div>
       </nav>
       <main className="mx-auto max-w-7xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-32 sm:px-8 lg:px-12 lg:pt-10 lg:pb-16">

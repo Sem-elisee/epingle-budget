@@ -1,5 +1,5 @@
-import { ImagePlus, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { Check, ImagePlus, Pencil, Pin, Plus, Trash2 } from 'lucide-react'
+import { useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { habits, saved, spentByCategory, uid } from '../lib/budget'
 import { addMonths, dayInMonth, dayLabel, daysAgo, monthLabel, monthOf, today, validDate } from '../lib/dates'
 import { money, parseMoney, toInput } from '../lib/format'
@@ -8,7 +8,7 @@ import { useStore } from '../lib/store'
 import { withUndo } from '../lib/toast'
 import type { Category, Goal, Recurring, Tx, TxType } from '../lib/types'
 import { Art, LevelArt } from './Art'
-import { DangerButton, Field, LookPicker, Segmented, Sheet } from './ui'
+import { DangerButton, Field, Gauge, LookPicker, Segmented, Sheet } from './ui'
 
 export type SheetState =
   | { kind: 'tx'; tx?: Tx; categoryId?: string; date?: string }
@@ -56,6 +56,17 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
     if (known) setCat(known.categoryId)
   }
 
+  // Aperçu : l'image du budget se délave pendant la saisie, avant même d'ajouter.
+  const chosen = picked ? list.find((c) => c.id === cat) : undefined
+  const month = monthOf(validDate(date) ? date : today())
+  const before = !chosen ? 0 : (spentByCategory(txs, month)[cat] ?? 0) - (tx?.type === 'expense' && tx.categoryId === cat && monthOf(tx.date) === month ? tx.amount : 0)
+  const rest = chosen ? chosen.budget - before - (cents ?? 0) : 0
+  const preview = !chosen ? (type === 'expense' ? 'Choisis un budget pour voir ce qu’il restera.' : 'Choisis d’où vient cet argent.')
+    : type === 'income' ? `S’ajoute à tes revenus de ${monthLabel(month).toLowerCase()}.`
+    : !chosen.budget ? `Aucun plafond pour ${chosen.name}.`
+    : rest < 0 ? `${chosen.name} ${cents ? 'sera' : 'est'} dépassé de ${money(-rest, currency)}.`
+    : `Il ${cents ? 'restera' : 'reste'} ${money(rest, currency)} pour ${chosen.name}.`
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
@@ -78,19 +89,27 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
   }
 
   return (
-    <Sheet title={tx ? 'Modifier l’opération' : 'Nouvelle opération'} onClose={close} dirty={dirty}>
-      <form onSubmit={submit} noValidate className="space-y-5">
+    <Sheet title={tx ? 'Modifier l’opération' : 'Nouvelle opération'} onClose={close} dirty={dirty} split tint={chosen?.tint}>
+      <form onSubmit={submit} noValidate>
+        <div className="panels-stage">
         <Segmented label="Type" value={type} options={[['expense', 'Dépense'], ['income', 'Revenu']]} onChange={setType} />
-        <Field label={`Montant (${currency})`} error={tried && !cents ? 'Saisis un montant supérieur à zéro, par exemple 12,50.' : undefined}>
-          <input autoFocus={!tx} inputMode="decimal" autoComplete="off" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)}
-            className="field tnum font-display text-4xl font-bold placeholder:opacity-40" />
-        </Field>
+        <div className="panels-amount" style={{ '--n': Math.max(1, amount.length) } as CSSProperties}>
+          <Field label={`Montant (${currency})`} error={tried && !cents ? 'Saisis un montant supérieur à zéro, par exemple 12,50.' : undefined}>
+            <input autoFocus={!tx} inputMode="decimal" autoComplete="off" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="tnum font-display font-extrabold" />
+          </Field>
+          <p className="tnum mt-2 min-h-10 text-sm leading-5 font-medium break-words">{preview}</p>
+        </div>
+        {chosen
+          ? <div className="panels-pin"><LevelArt level={type === 'expense' && chosen.budget ? rest / chosen.budget : 1} scene={chosen.scene} tint={chosen.tint} /></div>
+          : <div aria-hidden="true" className="panels-pin panels-pin-empty"><Pin size={28} /></div>}
+        </div>
+        <div className="panels-fields space-y-5">
         {usual.length > 0 && !amount && (
           <div>
-            <p className="mb-1.5 text-sm font-semibold">Comme d’habitude</p>
-            <div className="flex flex-wrap gap-2">
+            <p className="panels-first mb-1.5 text-sm font-semibold">Comme d’habitude</p>
+            <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
               {usual.map((t) => (
-                <button key={t.id} type="button" className="min-h-11 rounded-full bg-field px-4 text-sm font-medium"
+                <button key={t.id} type="button" className="min-h-11 shrink-0 rounded-full bg-field px-4 text-sm font-medium"
                   onClick={() => { setAmount(toInput(t.amount)); setCat(t.categoryId); setNote(t.note) }}>
                   {t.note} <span className="tnum text-soft">{money(t.amount, currency)}</span>
                 </button>
@@ -99,12 +118,14 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
           </div>
         )}
         <div>
-          <p className="mb-1.5 text-sm font-semibold">{type === 'expense' ? 'Budget' : 'Provenance'}</p>
-          <div role="group" aria-label="Catégorie" className="grid grid-cols-4 gap-2.5 sm:grid-cols-5">
+          <p className={`mb-2 text-sm font-semibold ${usual.length > 0 && !amount ? '' : 'panels-first'}`}>{type === 'expense' ? 'Budget' : 'Provenance'}</p>
+          <div role="group" aria-label="Catégorie" className="grid grid-cols-4 gap-x-2.5 gap-y-3 sm:grid-cols-5">
             {list.map((c) => (
               <button key={c.id} type="button" aria-pressed={c.id === cat} onClick={() => setCat(c.id)} className="self-start text-center">
-                <span className={`relative block aspect-square overflow-hidden rounded-2xl ${c.id === cat ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`}><Art scene={c.scene} tint={c.tint} /></span>
-                <span className="mt-1.5 line-clamp-2 block text-[.7rem] font-medium">{c.name}</span>
+                <span className={`relative block aspect-square overflow-hidden rounded-2xl ${c.id === cat ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`}><Art scene={c.scene} tint={c.tint} />
+                  {c.id === cat && <span className="absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-full bg-ink text-page"><Check size={15} strokeWidth={3} /></span>}
+                </span>
+                <span className={`mt-1.5 line-clamp-2 block text-xs leading-4 break-words ${c.id === cat ? 'font-bold' : 'font-medium text-soft'}`}>{c.name}</span>
               </button>
             ))}
           </div>
@@ -131,6 +152,7 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
         <div className="sheet-actions flex flex-wrap items-center gap-2">
           <button className="btn btn-main flex-1">{tx ? 'Enregistrer' : cents ? `Ajouter ${money(cents, currency)}` : 'Ajouter'}</button>
           {tx && <button type="button" className="btn btn-danger" onClick={() => { withUndo(() => removeTx(tx.id), 'Opération supprimée.'); close() }}>Supprimer</button>}
+        </div>
         </div>
       </form>
     </Sheet>
@@ -177,21 +199,23 @@ function Envelope({ id, month, open, close }: Nav & { id: string; month: string 
   const c = categories.find((x) => x.id === id)
   if (!c) return null
   const spent = spentByCategory(txs, month)[id] ?? 0
+  const left = c.budget - spent
+  const when = monthLabel(month).toLowerCase()
   const list = txs.filter((t) => t.categoryId === id && monthOf(t.date) === month).sort((a, b) => b.date.localeCompare(a.date))
   return (
     <Sheet title={c.name} onClose={close} art={<LevelArt level={c.budget ? 1 - spent / c.budget : 1} scene={c.scene} tint={c.tint} />}>
-      <p className="text-soft">
-        {monthLabel(month)} : <strong className="tnum text-ink">{money(spent, currency)}</strong> dépensés{c.budget > 0 && <> sur <span className="tnum">{money(c.budget, currency)}</span></>}
-      </p>
-      <div className="mt-4 flex gap-2">
-        <button className="btn btn-main flex-1" onClick={() => open({ kind: 'tx', categoryId: id, date: month === monthOf(today()) ? undefined : dayInMonth(month, 31) })}><Plus size={18} />Ajouter une dépense</button>
-        <button className="btn btn-quiet" onClick={() => open({ kind: 'category', category: c })}><Pencil size={17} />Modifier</button>
+      <p className={`tnum font-display text-4xl leading-tight font-extrabold tracking-tight break-words ${c.budget && left < 0 ? 'text-alert' : ''}`}>{money(c.budget ? Math.abs(left) : spent, currency)}</p>
+      <p className="text-soft">{!c.budget ? `dépensés en ${when}, sans plafond` : left < 0 ? `de dépassement en ${when}` : `restants en ${when}`}</p>
+      {c.budget > 0 && <Gauge level={left / c.budget} tint={c.tint} label={left < 0 ? 'Plafond dépassé' : `Reste ${Math.round((left / c.budget) * 100)} %`} detail={`${money(spent, currency)} sur ${money(c.budget, currency)}`} />}
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button className="btn btn-main flex-1 px-4! whitespace-nowrap" onClick={() => open({ kind: 'tx', categoryId: id, date: month === monthOf(today()) ? undefined : dayInMonth(month, 31) })}><Plus size={18} />Ajouter une dépense</button>
+        <button className="btn btn-quiet px-4! max-sm:grow" onClick={() => open({ kind: 'category', category: c })}><Pencil size={17} />Modifier</button>
       </div>
       {list.length === 0 ? <p className="mt-6 text-soft">Aucune dépense ce mois-ci.</p> : (
         <ul className="mt-4 divide-y divide-line">
           {list.map((t) => (
             <li key={t.id}>
-              <button className="flex w-full items-center justify-between gap-4 py-3 text-left" onClick={() => open({ kind: 'tx', tx: t })}>
+              <button className="-mx-3 flex w-[calc(100%+1.5rem)] items-center justify-between gap-4 rounded-xl px-3 py-3 text-left hover:bg-field" onClick={() => open({ kind: 'tx', tx: t })}>
                 <span className="min-w-0"><span className="block truncate font-medium">{t.note || c.name}</span><span className="text-sm text-soft">{dayLabel(t.date)}</span></span>
                 <span className="tnum shrink-0 font-semibold">{money(t.amount, currency)}</span>
               </button>
@@ -274,8 +298,10 @@ function GoalView({ id, open, close }: Nav & { id: string }) {
   }
   return (
     <Sheet title={g.name} onClose={close} art={<LevelArt level={have / g.target} scene={g.scene} tint={g.tint} photo={g.photo} />}>
-      <p className="text-soft"><strong className="tnum text-ink">{money(have, currency)}</strong> de côté sur <span className="tnum">{money(g.target, currency)}</span></p>
-      <p className="mt-1">
+      <p className="tnum font-display text-4xl leading-tight font-extrabold tracking-tight break-words">{money(have, currency)}</p>
+      <p className="text-soft">de côté sur <span className="tnum">{money(g.target, currency)}</span></p>
+      <Gauge level={have / g.target} tint={g.tint} label={`${Math.floor((have / g.target) * 100)} %`} detail={missing ? `Encore ${money(missing, currency)}` : 'Complet'} />
+      <p className="mt-4">
         {missing === 0 ? 'Objectif atteint, fais-toi plaisir.' : months > 0
           ? `Mets ${money(Math.ceil(missing / months), currency, { round: true })} de côté par mois pour y arriver en ${monthLabel(monthOf(g.deadline!)).toLowerCase()}.`
           : `Il manque ${money(missing, currency)}.`}
@@ -284,7 +310,7 @@ function GoalView({ id, open, close }: Nav & { id: string }) {
         <Field label={`Montant (${currency})`} error={error || undefined}>
           <input className="field tnum" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button className="btn btn-main flex-1">Mettre de côté</button>
           <button type="button" className="btn btn-quiet" disabled={have <= 0} onClick={() => move(-1)}>Reprendre</button>
         </div>
@@ -342,13 +368,16 @@ export function RecurringList() {
     <>
     <ul className="divide-y divide-line">
       {[...recurring].sort((a, b) => a.day - b.day).map((r) => {
-        const name = r.note || categories.find((c) => c.id === r.categoryId)?.name || 'Opération'
+        const c = categories.find((x) => x.id === r.categoryId)
+        const name = r.note || c?.name || 'Opération'
         return (
-          <li key={r.id} className="flex items-center gap-3 py-2">
+          <li key={r.id} className="flex items-center gap-1 py-2">
             <button className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditing(r)}>
-            <Repeat size={18} className="shrink-0 text-soft" />
-            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{name}</span><span className="text-sm text-soft">Le {r.day === 1 ? '1er' : r.day} du mois</span></span>
-            <span className="tnum font-semibold">{money(r.type === 'income' ? r.amount : -r.amount, currency, { sign: true })}</span>
+            <span className="relative size-11 shrink-0 overflow-hidden rounded-xl">{c && <Art scene={c.scene} tint={c.tint} />}</span>
+            <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto]">
+            <span className="min-w-0 basis-full truncate font-medium">{name}</span><span className="text-sm text-soft">Le {r.day === 1 ? '1er' : r.day} du mois</span>
+            <span className="tnum font-semibold whitespace-nowrap sm:col-start-2 sm:row-span-2 sm:row-start-1">{money(r.type === 'income' ? r.amount : -r.amount, currency, { sign: true })}</span>
+            </span>
             <Pencil size={16} className="shrink-0 text-soft" aria-label="Modifier" />
             </button>
             <StopButton name={name} onConfirm={() => withUndo(() => removeRecurring(r.id), `${name} ne se répétera plus.`)} />

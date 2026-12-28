@@ -1,10 +1,11 @@
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SCENES, TINTS } from '../lib/tints'
 import type { Scene, Tint } from '../lib/types'
 import { Art } from './Art'
 
-export function Sheet({ title, onClose, children, art, dirty = false }: { title: string; onClose: () => void; children: ReactNode; art?: ReactNode; dirty?: boolean }) {
+/** `art` : image en tête, ou à gauche sur grand écran. `split` : le contenu fournit sa propre scène, teintée par `tint`. */
+export function Sheet({ title, onClose, children, art, split = false, tint, dirty = false }: { title: string; onClose: () => void; children: ReactNode; art?: ReactNode; split?: boolean; tint?: Tint; dirty?: boolean }) {
   const [asking, setAsking] = useState(false)
   const leave = () => (dirty ? setAsking(true) : onClose())
   // Sur téléphone, on ferme en tirant l'en-tête vers le bas.
@@ -20,7 +21,7 @@ export function Sheet({ title, onClose, children, art, dirty = false }: { title:
     return () => { document.body.style.overflow = overflow; el.close() }
   }, [])
   return (
-    <dialog ref={ref} className="sheet" aria-labelledby={id}
+    <dialog ref={ref} className={`sheet ${art || split ? 'panels-wide' : ''} ${split ? 'panels-split' : ''} ${tint ? 'panels-tinted' : ''}`} aria-labelledby={id}
       onCancel={(e) => {
         // L'annulation du sélecteur de photo remonte jusqu'ici : elle ne doit pas fermer la feuille.
         if (e.target !== e.currentTarget) return
@@ -33,9 +34,10 @@ export function Sheet({ title, onClose, children, art, dirty = false }: { title:
         const r = e.currentTarget.getBoundingClientRect()
         if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) leave()
       }}>
-      <div className="pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        {art && <div className="relative h-44 overflow-hidden">{art}</div>}
-        <div className="relative flex items-center justify-between gap-3 px-6 pt-5 max-sm:touch-none"
+      <div className="panels-sheet" style={tint && { '--stage': TINTS[tint]?.bg } as CSSProperties}>
+        {art && <div className="panels-art">{art}</div>}
+        <div className="panels-main">
+        <div className="panels-head flex items-center justify-between gap-3 px-6 pt-5 max-sm:touch-none"
           onPointerDown={(e) => { if (e.pointerType === 'touch' && !(e.target as Element).closest('button')) { drag.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId) } }}
           onPointerMove={(e) => { if (drag.current !== null) pull(e.clientY - drag.current) }}
           onPointerCancel={() => { drag.current = null; pull(0) }}
@@ -51,12 +53,13 @@ export function Sheet({ title, onClose, children, art, dirty = false }: { title:
           <button type="button" className="icon-btn -mr-2" onClick={leave} aria-label="Fermer"><X size={22} /></button>
         </div>
         {asking && (
-          <div role="alertdialog" aria-label="Saisie non enregistrée" className="sticky top-2 z-2 mx-4 mt-3 flex flex-wrap items-center justify-between gap-1 rounded-2xl bg-ink py-1.5 pr-1.5 pl-5 text-page">
+          <div role="alertdialog" aria-label="Saisie non enregistrée" className="panels-ask sticky top-2 z-3 mx-4 mt-3 flex flex-wrap items-center justify-between gap-1 rounded-2xl bg-ink py-1.5 pr-1.5 pl-5 text-page">
             <span className="py-2 font-semibold">Quitter sans enregistrer ?</span>
             <span className="flex"><button type="button" className="btn" onClick={onClose}>Quitter</button><button type="button" autoFocus className="btn bg-page text-ink" onClick={() => setAsking(false)}>Continuer</button></span>
           </div>
         )}
-        <div className="px-6 pt-4">{children}</div>
+        <div className="panels-body px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</div>
+        </div>
       </div>
     </dialog>
   )
@@ -75,11 +78,23 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 
 export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-full bg-field p-1">
+    <div role="group" aria-label={label} className="panels-seg flex rounded-full bg-field p-1">
       {options.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
-          className={`min-h-10 flex-1 rounded-full px-3 text-sm font-semibold ${v === value ? 'bg-ink text-page' : 'text-soft'}`}>{text}</button>
+          className={`min-h-11 flex-1 rounded-full px-2 text-sm font-semibold ${v === value ? 'bg-ink text-page' : 'text-soft'}`}>{text}</button>
       ))}
+    </div>
+  )
+}
+
+/** Barre chiffrée : même règle que les épingles, la partie colorée est ce qu’il y a encore. */
+export function Gauge({ level, tint, label, detail }: { level: number; tint: Tint; label: string; detail: string }) {
+  return (
+    <div className="mt-4">
+      <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-field">
+        <div className="h-full rounded-full" style={{ width: `${Math.min(1, Math.max(0, level)) * 100}%`, background: TINTS[tint]?.a }} />
+      </div>
+      <p className="tnum mt-2 flex flex-wrap justify-between gap-x-4 text-sm"><span className="font-semibold">{label}</span><span className="text-soft">{detail}</span></p>
     </div>
   )
 }
@@ -106,13 +121,13 @@ export function DangerButton({ children, onConfirm }: { children: string; onConf
 export function LookPicker({ scene, tint, onScene, onTint }: { scene: Scene; tint: Tint; onScene: (s: Scene) => void; onTint: (t: Tint) => void }) {
   return (
     <div className="space-y-3">
-      <div role="group" aria-label="Illustration" className="-mx-6 flex gap-2.5 overflow-x-auto px-6 py-1.5">
+      <div role="group" aria-label="Illustration" className="-mx-6 flex gap-2.5 overflow-x-auto px-6 py-1.5 sm:mx-0 sm:grid sm:grid-cols-7 sm:overflow-visible sm:px-0">
         {(Object.keys(SCENES) as Scene[]).map((s) => (
           <button key={s} type="button" aria-label={SCENES[s]} aria-pressed={s === scene} onClick={() => onScene(s)}
-            className={`relative h-20 w-16 shrink-0 overflow-hidden rounded-xl ${s === scene ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`}><Art scene={s} tint={tint} /></button>
+            className={`relative h-20 w-16 shrink-0 overflow-hidden sm:w-full rounded-xl ${s === scene ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`}><Art scene={s} tint={tint} /></button>
         ))}
       </div>
-      <div role="group" aria-label="Couleur" className="flex gap-2">
+      <div role="group" aria-label="Couleur" className="flex flex-wrap gap-2">
         {(Object.keys(TINTS) as Tint[]).map((t) => (
           <button key={t} type="button" aria-label={TINTS[t].label} aria-pressed={t === tint} onClick={() => onTint(t)}
             className={`size-11 rounded-full ${t === tint ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`} style={{ background: TINTS[t].bg }} />

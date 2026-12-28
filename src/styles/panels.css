@@ -1,0 +1,64 @@
+/* Styles propres à : panels */
+
+/* Feuille avec image ou scène : empilée sur téléphone, deux colonnes dès que la place le permet.
+   Les !important passent devant « dialog.sheet », écrit hors couche dans index.css. */
+.panels-sheet, .panels-head { position: relative; }
+.panels-art { position: relative; overflow: hidden; height: 11rem; }
+@media (min-width: 900px) and (min-height: 560px) {
+  dialog.panels-wide { max-width: 52rem !important; overflow: hidden !important; }
+  .panels-wide .panels-sheet { display: grid; grid-template-columns: 19rem minmax(0, 1fr); max-height: 92dvh; }
+  .panels-wide .panels-art { height: auto; min-height: 26rem; }
+  .panels-wide .panels-main, .panels-fields { max-height: 92dvh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--soft) transparent; }
+}
+
+/* Opération : l'en-tête et le montant partagent la couleur du budget choisi. */
+.panels-split .panels-sheet { display: grid; grid-template-columns: minmax(0, 1fr); }
+.panels-split :is(.panels-main, .panels-body, form) { display: contents; }
+.panels-split .panels-head, .panels-stage { background: var(--stage, var(--field)); transition: background-color .35s; }
+.panels-split .panels-head { grid-area: 1 / 1; align-self: stretch; }
+.panels-split .panels-ask { grid-area: 1 / 1 / auto / -1; align-self: start; }
+.panels-stage { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem; gap: 1rem 1.25rem; align-items: center; padding: .75rem 1.5rem 1.25rem; }
+.panels-stage > [role=group] { grid-column: 1 / -1; }
+.panels-pin { position: relative; overflow: hidden; aspect-ratio: 5 / 6; border: 5px solid #fff; border-radius: 1.25rem; background: #fff; }
+/* Sur son cadre blanc, l'image délavée garde l'aspect clair dans les deux thèmes. */
+.panels-pin .washed { filter: saturate(.55) brightness(1.08) !important; opacity: .4 !important; }
+.panels-pin-empty { display: grid; place-items: center; background: none; border: 2px dashed var(--soft); color: var(--soft); }
+.panels-fields { padding: 1.25rem 1.5rem 0; }
+/* Encre foncée sur aplat pastel, en clair comme en sombre. */
+.panels-tinted :is(.panels-head, .panels-stage) {
+  --color-ink: #2a1533; --color-soft: #4a2f56; --color-page: #fff; --color-field: rgb(255 255 255 / .5); --color-line: rgb(42 21 51 / .3);
+  --color-alert: #8a1010; --brand: #2a1533; --field: rgb(255 255 255 / .5); color: #2a1533;
+}
+.panels-amount { container-type: inline-size; }
+.panels-amount input {
+  width: 100%; padding: 0 0 .1em; border-bottom: 3px solid color-mix(in srgb, currentColor 35%, transparent); background: none;
+  font-size: clamp(1.4rem, calc(165cqi / var(--n)), 3.75rem); line-height: 1.15; letter-spacing: -.02em;
+}
+.panels-amount input:focus-visible { outline: none; border-color: currentColor; }
+.panels-amount input::placeholder { color: inherit; opacity: .35; }
+@media (min-width: 900px) and (min-height: 560px) {
+  .panels-split .panels-sheet { grid-template-columns: 21rem minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .panels-stage { display: flex; flex-direction: column; align-items: stretch; gap: 1.25rem; padding-bottom: 1.5rem; }
+  .panels-pin { flex: 1; min-height: 9rem; aspect-ratio: auto; border-radius: 1.75rem; }
+  .panels-fields { grid-area: 1 / 2 / -1 / 3; }
+  /* La croix rejoint le coin de la feuille : le premier intitulé lui laisse sa ligne. */
+  .panels-split .panels-head { position: static; }
+  .panels-split .panels-head .icon-btn { position: absolute; top: .75rem; right: 1.25rem; z-index: 2; margin: 0; color: var(--ink); background: var(--raised); }
+  .panels-fields { padding-top: .75rem; }
+  .panels-fields .panels-first { display: flex; align-items: center; min-height: 2.75rem; margin: 0; }
+}
+
+/* Réglages : aplats lilas, les champs ressortent en clair dessus. */
+.panels-group { --color-field: var(--page); border-radius: 1.75rem; padding: 1.25rem; background: color-mix(in srgb, var(--field) 62%, var(--page)); }
+.panels-group dialog { --color-field: var(--field); }
+.panels-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 1rem; }
+@media (min-width: 640px) { .panels-group { padding: 1.5rem; } }
+
+/* Barre du bas : le bouton Ajouter mord sur le bord, détouré par la couleur de la page. */
+.panels-tab-icon { display: grid; place-items: center; width: 3.25rem; height: 1.75rem; border-radius: 999px; transition: background-color .2s; }
+@media (max-width: 1023.9px) {
+  .panels-add { transform: translateY(-.9rem); box-shadow: 0 0 0 6px var(--page); }
+  .panels-add:active { transform: translateY(-.9rem) scale(.97); }
+  [aria-current=page] > .panels-tab-icon { background: var(--ink); color: var(--page); }
+}
+@media (min-width: 1024px) { .panels-tab-icon { width: auto; height: auto; } }

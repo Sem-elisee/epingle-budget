@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/gabarito';
 @import '@fontsource-variable/figtree';
+@import './styles/board.css' layer(components);
+@import './styles/lists.css' layer(components);
+@import './styles/panels.css' layer(components);
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 

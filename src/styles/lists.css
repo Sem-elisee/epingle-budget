@@ -1,0 +1,63 @@
+/* Styles propres à : lists (Opérations et Tendances) */
+
+/* Un revenu se reconnaît à sa pastille et à son signe +, pas seulement à sa teinte. */
+.lists-in { display: inline-block; padding: .15rem .6rem; margin-right: -.6rem; border-radius: 99px; background: color-mix(in oklab, var(--in) 18%, var(--page)); }
+
+/* Tableau des opérations */
+.lists-table { width: 100%; table-layout: fixed; isolation: isolate; border-collapse: separate; border-spacing: 0; }
+.lists-table :is(th, td) { padding: .4rem .75rem; text-align: left; vertical-align: middle; font-weight: inherit; }
+.lists-table :is(th, td):last-child { padding-right: 1rem; text-align: right; }
+.lists-table thead th { position: sticky; top: 0; z-index: 1; padding-block: .25rem; background: var(--page); color: var(--soft); font-size: .875rem; font-weight: 600; box-shadow: inset 0 -2px var(--ink); }
+.lists-table tbody tr:first-child > *, .lists-table tbody:only-of-type tr > * { border-top: 1px solid var(--line); }
+.lists-table tbody:first-of-type tr:first-child > * { border-top: 0; }
+.lists-table tbody .lists-day { height: 3.75rem; }
+.lists-table .lists-day[rowspan]:not([rowspan='1']) { padding-block: .6rem; vertical-align: top; }
+.lists-table button { scroll-margin-top: 4rem; }
+.lists-row { cursor: pointer; }
+.lists-row .lists-day[scope='rowgroup'] { cursor: auto; }
+.lists-row:hover:not(:has(.lists-day[scope='rowgroup']:hover)) > :not([scope='rowgroup'])::before { background: var(--field); }
+.lists-row > * { position: relative; }
+.lists-row > *::before { content: ''; position: absolute; inset: 3px 0; z-index: -1; }
+.lists-row > :first-child::before, .lists-row > td:nth-last-child(3)::before { border-radius: 14px 0 0 14px; }
+.lists-row > .lists-day + td::before { border-radius: 0; }
+.lists-row > .lists-day[scope='rowgroup'] + td::before { border-radius: 14px 0 0 14px; }
+.lists-row > td:last-child::before { border-radius: 0 14px 14px 0; }
+
+/* Graphique : le mois choisi en pleine couleur, les autres en retrait. */
+.lists-bar { width: 40%; max-width: 1.5rem; border-radius: 4px 4px 0 0; }
+.lists-bar-in { background: color-mix(in oklab, var(--in) 45%, var(--page)); }
+.lists-bar-out { background: color-mix(in oklab, var(--out) 45%, var(--page)); }
+.lists-name { color: var(--soft); }
+.lists-month:is(:hover, :focus-visible, [aria-pressed='true']) .lists-bar-in { background: var(--in); }
+.lists-month:is(:hover, :focus-visible, [aria-pressed='true']) .lists-bar-out { background: var(--out); }
+.lists-month[aria-pressed='true'] { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.lists-month[aria-pressed='true'] .lists-name { color: var(--ink); font-weight: 700; }
+
+/* Mosaïque : la surface dit la dépense. La légende prolonge le papier de l'illustration. */
+.lists-mosaic { position: relative; margin-inline: -3px; }
+.lists-cell { position: absolute; padding: 3px; }
+.lists-tile { container-type: size; position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; border-radius: 18px; background: var(--bg); color: var(--deep); text-align: left; }
+button.lists-tile:hover { box-shadow: 0 0 0 3px var(--ink); }
+.lists-art { position: relative; flex: 1; min-height: 0; align-self: stretch; }
+.lists-tag { display: block; padding: .5rem .75rem .65rem; line-height: 1.2; }
+.lists-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; font-weight: 700; overflow-wrap: anywhere; }
+.lists-value { display: block; white-space: nowrap; font-size: .875rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lists-rest { justify-content: flex-end; background: var(--field); color: var(--ink); }
+.lists-more { display: block; font-size: .8125rem; }
+.lists-minis { display: none; flex: 1; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: .75rem .75rem 0; }
+.lists-minis > span { position: relative; width: 32px; height: 32px; overflow: hidden; border-radius: 10px; }
+@container (min-width: 94px) and (min-height: 150px) { .lists-minis { display: flex; } }
+@container (min-height: 100px) { .lists-label { -webkit-line-clamp: 2; } }
+/* Trop petite pour du texte : la liste donne le nom et le montant, le lecteur d'écran les garde. */
+@container (max-width: 67px) or (max-height: 51px) { .lists-tag { position: absolute; opacity: 0; } }
+/* Pièce large : l'illustration passe à droite, entière. */
+@container (min-width: 240px) and (min-aspect-ratio: 13/10) {
+  .lists-art { position: absolute; inset: 0 0 0 auto; width: min(44%, 95cqh); }
+  .lists-tag { position: absolute; inset: auto auto 0 0; padding-right: 0; width: calc(100% - min(44%, 95cqh)); }
+}
+@container (min-width: 220px) and (min-height: 220px) {
+  .lists-tag { padding: .75rem 1.1rem 1rem; }
+  .lists-label { font-family: var(--font-display); font-size: 1.5rem; }
+  .lists-value { font-size: 1.125rem; }
+}
+@container (max-width: 110px) { .lists-tag { padding-inline: .6rem; } .lists-label { font-size: .875rem; } .lists-value, .lists-more { font-size: .8125rem; } }
