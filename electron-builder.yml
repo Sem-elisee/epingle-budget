@@ -4,7 +4,7 @@ directories: { output: release }
 files: [dist/**, electron/**, package.json, '!node_modules/**']
 electronLanguages: [fr, en-US, en]
 win:
-  icon: build/icon.png
+  icon: build/icon.ico
   target: nsis
 nsis:
   oneClick: true

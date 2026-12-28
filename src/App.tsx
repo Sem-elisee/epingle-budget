@@ -26,7 +26,7 @@ function useTheme() {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'auto' && mq.matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#1c1024' : '#ffffff')
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0e1726' : '#ffffff')
     }
     apply()
     mq.addEventListener('change', apply)
@@ -131,7 +131,7 @@ export function App() {
   return (
     <div className="lg:pl-52">
       <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:flex lg:w-52 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:bg-field lg:px-3.5 lg:py-7">
-        <p className="mb-8 hidden items-center gap-2.5 px-2 font-display text-2xl font-extrabold tracking-tight lg:flex"><img src="./logo.svg" alt="" className="size-10 rounded-xl" />Épingle</p>
+        <p className="mb-8 hidden items-center gap-2.5 px-2 font-display text-2xl font-extrabold tracking-tight lg:flex"><img src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 size-10 rounded-xl" />Épingle</p>
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center lg:mx-0 lg:flex lg:max-w-none lg:flex-1 lg:flex-col lg:items-stretch lg:gap-1.5">
           {TABS.map(([id, label, Icon], i) => (
             <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}

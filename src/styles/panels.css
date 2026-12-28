@@ -26,8 +26,8 @@
 .panels-fields { padding: 1.25rem 1.5rem 0; }
 /* Encre foncée sur aplat pastel, en clair comme en sombre. */
 .panels-tinted :is(.panels-head, .panels-stage) {
-  --color-ink: #2a1533; --color-soft: #4a2f56; --color-page: #fff; --color-field: rgb(255 255 255 / .5); --color-line: rgb(42 21 51 / .3);
-  --color-alert: #8a1010; --brand: #2a1533; --field: rgb(255 255 255 / .5); color: #2a1533;
+  --color-ink: var(--paper-ink); --color-soft: #33445e; --color-page: #fff; --color-field: rgb(255 255 255 / .5); --color-line: rgb(18 35 61 / .3);
+  --color-alert: #8a1010; --brand: var(--paper-ink); --field: rgb(255 255 255 / .5); color: var(--paper-ink);
 }
 .panels-amount { container-type: inline-size; }
 .panels-amount input {
@@ -48,7 +48,7 @@
   .panels-fields .panels-first { display: flex; align-items: center; min-height: 2.75rem; margin: 0; }
 }
 
-/* Réglages : aplats lilas, les champs ressortent en clair dessus. */
+/* Réglages : aplats bleutés, les champs ressortent en clair dessus. */
 .panels-group { --color-field: var(--page); border-radius: 1.75rem; padding: 1.25rem; background: color-mix(in srgb, var(--field) 62%, var(--page)); }
 .panels-group dialog { --color-field: var(--field); }
 .panels-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 1rem; }

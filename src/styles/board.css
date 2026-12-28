@@ -2,7 +2,7 @@
 
 /* La grande épingle : le paysage est calé en bas à droite, le nuage flotte en haut à gauche. */
 .board-month { container-type: inline-size; min-height: 14.5rem; padding: 2.25rem .75rem 4.25rem; }
-.board-cloud { position: relative; isolation: isolate; width: fit-content; min-width: 13rem; max-width: 100%; padding: .5rem 1.75rem 1rem; border-radius: 2.75rem; background: #fff; color: #2a1533; }
+.board-cloud { position: relative; isolation: isolate; width: fit-content; min-width: 13rem; max-width: 100%; padding: .5rem 1.75rem 1rem; border-radius: 2.75rem; background: #fff; color: var(--paper-ink); }
 .board-cloud::before, .board-cloud::after { content: ''; position: absolute; z-index: -1; border-radius: 50%; background: #fff; }
 .board-cloud::before { width: 5rem; height: 5rem; top: -1.1rem; left: 14%; }
 .board-cloud::after { width: 6.5rem; height: 6.5rem; top: -1.6rem; left: 42%; }

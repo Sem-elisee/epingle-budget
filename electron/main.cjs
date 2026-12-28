@@ -12,7 +12,9 @@ let win
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 860, minWidth: 380, minHeight: 600, show: false,
-    title: 'Épingle', backgroundColor: '#ffffff', icon: path.join(DIST, 'icon-512.png'),
+    title: 'Épingle', backgroundColor: '#ffffff',
+    // Installée, l'app prend l'icône de l'exe, nette à toutes les tailles.
+    ...(app.isPackaged ? {} : { icon: path.join(__dirname, '..', 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png') }),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   })
   win.once('ready-to-show', () => win.show())

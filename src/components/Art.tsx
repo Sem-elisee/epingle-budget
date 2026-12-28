@@ -229,7 +229,7 @@ const SEASONS: ((c: P) => ReactElement)[] = [
   ),
 ]
 /** De janvier à décembre. */
-const MONTH_TINTS: Tint[] = ['lilas', 'rose', 'pistache', 'lilas', 'rose', 'ciel', 'citron', 'orange', 'pistache', 'orange', 'citron', 'ciel']
+const MONTH_TINTS: Tint[] = ['rose', 'lilas', 'pistache', 'citron', 'rose', 'ciel', 'citron', 'orange', 'pistache', 'orange', 'citron', 'ciel']
 
 /** La grande épingle du mois : un paysage de saison, avec la même règle de couleur que les autres. */
 export function MonthArt({ month, level }: { month: string; level: number }) {

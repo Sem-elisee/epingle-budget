@@ -125,7 +125,7 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
                 <span className={`relative block aspect-square overflow-hidden rounded-2xl ${c.id === cat ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`}><Art scene={c.scene} tint={c.tint} />
                   {c.id === cat && <span className="absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-full bg-ink text-page"><Check size={15} strokeWidth={3} /></span>}
                 </span>
-                <span className={`mt-1.5 line-clamp-2 block text-xs leading-4 break-words ${c.id === cat ? 'font-bold' : 'font-medium text-soft'}`}>{c.name}</span>
+                <span className={`-mx-1.5 mt-1.5 line-clamp-2 block text-xs max-sm:text-[.7rem] leading-4 break-words ${c.id === cat ? 'font-bold' : 'font-medium text-soft'}`}>{c.name}</span>
               </button>
             ))}
           </div>

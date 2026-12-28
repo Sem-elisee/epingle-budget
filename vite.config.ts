@@ -34,13 +34,14 @@ export default defineConfig({
         background_color: '#ffffff',
         theme_color: '#ffffff',
         icons: [
-          { src: 'icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png?v=2', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-192.png?v=3', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png?v=3', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-512.png?v=3', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       // Sans skipWaiting, une nouvelle version attend la fermeture de tous les onglets.
-      workbox: { skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      // « ?v= » ne sert qu'à rafraîchir les icônes : hors ligne, le fichier sans paramètre répond.
+      workbox: { skipWaiting: true, clientsClaim: true, ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/], globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
     }),
   ],
 })

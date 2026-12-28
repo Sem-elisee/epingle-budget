@@ -87,8 +87,8 @@ function PinButton({ h, level, art, over = false, name, onClick, children }: { h
     <button className="board-pin block w-full text-left" onClick={onClick}>
       <span className="board-pin-frame relative block overflow-hidden rounded-3xl" style={{ aspectRatio: `1 / ${h}` }}>
         <span className="board-pin-art absolute inset-0">{art}</span>
-        {over ? <span className={`${badge} text-[#b3201b]`}>Dépassé</span>
-          : level !== null && <span className={`${badge} text-[#2a1533]`}>{Math.floor(Math.min(1, Math.max(0, level)) * 100)} %</span>}
+        {over ? <span className={`${badge} text-paper-alert`}>Dépassé</span>
+          : level !== null && <span className={`${badge} text-paper-ink`}>{Math.floor(Math.min(1, Math.max(0, level)) * 100)} %</span>}
       </span>
       <span className="board-pin-name mt-3 block px-1 font-display text-lg leading-tight font-bold break-words">{name}</span>
       <span className="tnum mt-1 block px-1 text-sm leading-snug text-soft">{children}</span>
@@ -178,15 +178,15 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
               {noIncome ? (
                 <>
                   <h1 className="max-w-[10em] text-2xl leading-[1.1] font-extrabold tracking-tight sm:text-4xl">Commence par ton revenu {ofMonth(month)}</h1>
-                  <button className="btn mt-3 bg-[#c4184f] text-white sm:mt-4" onClick={() => open({ kind: 'tx' })}><Plus size={18} />Ajouter une opération</button>
+                  <button className="btn mt-3 bg-paper-brand text-white sm:mt-4" onClick={() => open({ kind: 'tx' })}><Plus size={18} />Ajouter une opération</button>
                 </>
               ) : (
                 <>
                   <h1>
                     <span className="block text-lg font-semibold sm:text-2xl">{!s.current ? `Bilan ${ofMonth(month)}` : s.left < 0 ? 'Tu dépasses de' : 'Il te reste'}</span>
-                    <span className={`board-amount tnum block font-extrabold tracking-tight whitespace-nowrap ${s.left < 0 ? 'text-[#b3201b]' : ''}`} style={{ '--n': amount.length } as CSSProperties}>{amount}</span>
+                    <span className={`board-amount tnum block font-extrabold tracking-tight whitespace-nowrap ${s.left < 0 ? 'text-paper-alert' : ''}`} style={{ '--n': amount.length } as CSSProperties}>{amount}</span>
                   </h1>
-                  {note && <p className="text-sm text-[#6b5876] sm:text-base">{note}</p>}
+                  {note && <p className="text-sm text-paper-soft sm:text-base">{note}</p>}
                 </>
               )}
             </div>
