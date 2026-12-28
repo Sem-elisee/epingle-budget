@@ -4,7 +4,7 @@ import { Art } from '../components/Art'
 import { Segmented } from '../components/ui'
 import type { SheetState } from '../components/forms'
 import { dayLabel, monthLabel, monthOf } from '../lib/dates'
-import { money } from '../lib/format'
+import { money, tone } from '../lib/format'
 import { useStore } from '../lib/store'
 import type { Tx } from '../lib/types'
 import { MonthNav } from './Board'
@@ -51,7 +51,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
     const c = cats.get(t.categoryId)
     return <span className="relative size-11 shrink-0 overflow-hidden rounded-xl"><Art scene={c?.scene ?? 'autre'} tint={c?.tint ?? 'citron'} /></span>
   }
-  const amount = (t: Tx) => <span className={`tnum font-semibold whitespace-nowrap ${t.type === 'income' ? 'lists-in' : ''}`}>{signedMoney(signed(t))}</span>
+  const amount = (t: Tx) => <span className={`tnum font-semibold whitespace-nowrap ${tone(signed(t))}`}>{signedMoney(signed(t))}</span>
   const count = `${matches.length} ${q ? 'résultat' : 'opération'}${matches.length > 1 ? 's' : ''}`
 
   const row = (t: Tx, first?: number) => (
@@ -61,7 +61,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
           <div className="sticky top-16">
           <span className="block font-semibold">{day(t.date)}</span>
           {/* Avec une seule opération, son montant est déjà le total. */}
-          {!!first && first > 1 && <span className="tnum mt-0.5 block text-sm font-normal text-soft">Total {signedMoney(totals.get(t.date)!)}</span>}
+          {!!first && first > 1 && <span className="tnum mt-0.5 block text-sm font-normal text-soft">Total <span className={tone(totals.get(t.date)!)}>{signedMoney(totals.get(t.date)!)}</span></span>}
           </div>
         </th>
       )}
@@ -101,7 +101,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
             <div key={type} className="grid grid-cols-[auto_1fr] items-center gap-x-3">
               <span aria-hidden="true" className={`row-span-2 grid size-11 place-items-center rounded-full ${type === 'income' ? 'bg-in text-white' : 'border-2 border-out text-out'}`}><Icon size={22} strokeWidth={2.4} /></span>
               <dt className="text-sm text-soft">{label}</dt>
-              <dd className="font-display text-2xl leading-tight font-bold lg:text-3xl">{money(sums[type], currency)}</dd>
+              <dd className={`font-display text-2xl leading-tight font-bold lg:text-3xl ${tone(type === 'income' ? sums[type] : -sums[type])}`}>{money(sums[type], currency)}</dd>
             </div>
           ))}
         </dl>
@@ -126,7 +126,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
         <section key={date} className="mb-3 border-t border-line pt-3">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-base font-bold">{day(date)}</h2>
-            {items.length > 1 && <span className="tnum shrink-0 text-sm text-soft">Total {signedMoney(totals.get(date)!)}</span>}
+            {items.length > 1 && <span className="tnum shrink-0 text-sm text-soft">Total <span className={tone(totals.get(date)!)}>{signedMoney(totals.get(date)!)}</span></span>}
           </div>
           <ul className="mt-1">
             {items.map((t) => {

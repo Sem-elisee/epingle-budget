@@ -376,7 +376,7 @@ export function RecurringList() {
             <span className="relative size-11 shrink-0 overflow-hidden rounded-xl">{c && <Art scene={c.scene} tint={c.tint} />}</span>
             <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto]">
             <span className="min-w-0 basis-full truncate font-medium">{name}</span><span className="text-sm text-soft">Le {r.day === 1 ? '1er' : r.day} du mois</span>
-            <span className="tnum font-semibold whitespace-nowrap sm:col-start-2 sm:row-span-2 sm:row-start-1">{money(r.type === 'income' ? r.amount : -r.amount, currency, { sign: true })}</span>
+            <span className={`tnum font-semibold whitespace-nowrap sm:col-start-2 sm:row-span-2 sm:row-start-1 ${r.type === 'income' ? 'text-gain' : 'text-loss'}`}>{money(r.type === 'income' ? r.amount : -r.amount, currency, { sign: true })}</span>
             </span>
             <Pencil size={16} className="shrink-0 text-soft" aria-label="Modifier" />
             </button>

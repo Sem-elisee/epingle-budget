@@ -204,7 +204,7 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
                 {due.slice(0, 4).map((r) => (
                   <li key={r.id}>
                     <span className="block truncate font-semibold">{r.note || data.categories.find((c) => c.id === r.categoryId)?.name}</span>
-                    <span className="tnum flex justify-between gap-x-3 whitespace-nowrap text-soft"><span>{shortDate(dayInMonth(month, r.day))}</span><span>{money(r.type === 'income' ? r.amount : -r.amount, currency, { sign: true })}</span></span>
+                    <span className="tnum flex justify-between gap-x-3 whitespace-nowrap text-soft"><span>{shortDate(dayInMonth(month, r.day))}</span><span className={r.type === 'income' ? 'text-gain' : 'text-loss'}>{money(r.type === 'income' ? r.amount : -r.amount, currency, { sign: true })}</span></span>
                   </li>
                 ))}
                 {due.length > 4 && <li className="text-soft">Et {due.length - 4} {due.length > 5 ? 'autres' : 'autre'}</li>}

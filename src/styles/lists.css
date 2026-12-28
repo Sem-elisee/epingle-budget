@@ -1,8 +1,5 @@
 /* Styles propres à : lists (Opérations et Tendances) */
 
-/* Un revenu se reconnaît à sa pastille et à son signe +, pas seulement à sa teinte. */
-.lists-in { display: inline-block; padding: .15rem .6rem; margin-right: -.6rem; border-radius: 99px; background: color-mix(in oklab, var(--in) 18%, var(--page)); }
-
 /* Tableau des opérations */
 .lists-table { width: 100%; table-layout: fixed; isolation: isolate; border-collapse: separate; border-spacing: 0; }
 .lists-table :is(th, td) { padding: .4rem .75rem; text-align: left; vertical-align: middle; font-weight: inherit; }

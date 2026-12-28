@@ -49,3 +49,6 @@ export function parseMoney(text: string, currency = 'EUR'): number | null {
 
 export const toInput = (cents: number) =>
   cents === 0 ? '' : (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2)).replace('.', ',')
+
+/** Couleur d'un montant : vert s'il entre, rouge s'il sort. Le signe reste affiché à côté. */
+export const tone = (n: number) => (n > 0 ? 'text-gain' : n < 0 ? 'text-loss' : '')
