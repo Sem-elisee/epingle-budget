@@ -21,8 +21,15 @@
         #ouverture {
           position: fixed; inset: 0; z-index: 100; min-height: 100dvh; display: grid; place-items: center; overflow: hidden;
           background: #17315c; font-size: min(17.5vw, 24vh, 5rem); line-height: 1; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
-          animation: ouverture-sort .44s cubic-bezier(.6, 0, .25, 1) calc(1.86s - var(--passe, 0s)) both;
+          /* Secours si ouverture.js manque ; sinon c'est lui qui lance le fondu. */
+          animation: ouverture-fondu .2s ease-in-out 1.86s both;
         }
+        [data-ouverture='visible'] #ouverture { animation: none; }
+        [data-ouverture='sort'] #ouverture { animation: ouverture-fondu .2s ease-in-out both; }
+        [data-ouverture='passee'] #ouverture { animation: ouverture-fondu .12s ease-in-out both; }
+        /* Le logo s'éteint avant le fond, pour ne pas se mêler à l'app qui transparaît. */
+        [data-ouverture='sort'] #ouverture > div { animation: ouverture-fondu .1s ease-out both; }
+        [data-ouverture='passee'] #ouverture > div { animation: ouverture-fondu .06s ease-out both; }
         [data-ouverture='finie'] #ouverture { display: none; }
         #ouverture > div { display: flex; align-items: center; gap: .22em; }
         #ouverture svg { display: block; overflow: visible; }
@@ -32,21 +39,21 @@
         #ouverture .part path { animation-duration: .16s; animation-timing-function: ease-out; animation-delay: calc(.43s - var(--passe, 0s)); }
         #ouverture p { display: flex; margin: 0; fill: #fff; }
         #ouverture p svg { animation: ouverture-lettre .42s cubic-bezier(.3, 1.6, .5, 1) calc(.9s + var(--i) * .08s - var(--passe, 0s)) both; }
-        [data-ouverture='passee'] #ouverture { animation: ouverture-passe .3s cubic-bezier(.5, 0, .2, 1) both; }
       }
       @keyframes ouverture-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
       @keyframes ouverture-detache { from { transform: translate(-32px, 32px); } }
       @keyframes ouverture-place { from { transform: translateX(1.713em) scale(1.35); } }
       @keyframes ouverture-lettre { from { transform: translateY(.62em); opacity: 0; } 45% { opacity: 1; } }
-      @keyframes ouverture-sort { to { transform: translateY(-100%); visibility: hidden; } }
-      @keyframes ouverture-passe { to { transform: translateY(-100%); visibility: hidden; } }
       @keyframes ouverture-fondu { to { opacity: 0; visibility: hidden; } }
       /* !important : index.css coupe toutes les animations dans ce mode, et l'écran resterait. */
       @media (prefers-reduced-motion: reduce) {
-        #ouverture { animation: ouverture-fondu .15s linear calc(.9s - var(--passe, 0s)) both !important; }
-        [data-ouverture='passee'] #ouverture { animation: ouverture-passe .01s both !important; }
+        #ouverture { animation: ouverture-fondu .12s linear .9s both !important; }
+        [data-ouverture='visible'] #ouverture { animation: none !important; }
+        [data-ouverture='sort'] #ouverture, [data-ouverture='passee'] #ouverture { animation: ouverture-fondu .12s linear both !important; }
         #ouverture * { animation: none !important; }
       }
+      /* L'app tarde encore à la fin du fondu : fond sombre plutôt que blanc, si le téléphone est en sombre. */
+      @media (prefers-color-scheme: dark) and (pointer: coarse) { html:not([data-theme]) { background: #0e1726; } }
     </style>
   </head>
   <body>
