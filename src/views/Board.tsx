@@ -7,7 +7,7 @@ import { addMonths, dayInMonth, daysInMonth, monthLabel, monthName, monthOf, sho
 import { backupIsOld } from '../lib/files'
 import { useLock } from '../lib/lock'
 import { PinSheet } from '../components/Pin'
-import { money } from '../lib/format'
+import { money, tone } from '../lib/format'
 import { useStore } from '../lib/store'
 import { withUndo } from '../lib/toast'
 import type { Recurring } from '../lib/types'
@@ -228,10 +228,10 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
   const noIncome = s.current && income === 0
   const level = income > 0 && s.left > 0 ? s.left / income : 0
   const amount = m(s.current ? Math.abs(s.left) : s.left)
-  const facts: [string, number][] = [
-    ['Revenus', income], ['Dépensé', s.spent],
-    s.current ? ['Factures à venir', s.bills] : ['Dépense par jour', Math.round(s.spent / daysInMonth(month))],
-    ['Mis de côté', s.putAside],
+  const facts: [string, number, string][] = [
+    ['Revenus', income, tone(income)], ['Dépensé', s.spent, tone(-s.spent)],
+    s.current ? ['Factures à venir', s.bills, tone(-s.bills)] : ['Dépense par jour', Math.round(s.spent / daysInMonth(month)), tone(-s.spent)],
+    ['Mis de côté', s.putAside, ''],
   ]
   const firstIncome = data.categories.find((c) => c.type === 'income')?.id
   // Une phrase sous le montant, quand elle apprend quelque chose.
@@ -304,7 +304,7 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
           </section>
         )}
         {facts.some(([, v]) => v !== 0) && <dl className="board-facts mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 px-1 sm:mt-6 sm:grid-cols-4 sm:gap-x-5" style={{ '--n': Math.max(...facts.map(([, v]) => m(v).length)) } as CSSProperties}>
-          {facts.map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-sm text-soft">{k}</dt><dd className="tnum font-display leading-tight font-bold whitespace-nowrap">{m(v)}</dd></div>)}
+          {facts.map(([k, v, color]) => <div key={k} className="min-w-0"><dt className="text-sm text-soft">{k}</dt><dd className={`tnum font-display leading-tight font-bold whitespace-nowrap ${color}`}>{m(v)}</dd></div>)}
         </dl>}
       </header>
       {dueOpen && due.length > 0 && <DueSheet month={month} onClose={() => setDueOpen(false)} />}

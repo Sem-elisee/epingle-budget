@@ -87,7 +87,7 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
   const then = current ? `au ${nth} ${monthName(addMonths(month, -1))}` : `en ${monthName(addMonths(month, -1))}`
   const [spent, was] = [add(nowCut), add(before)]
   const ofPrev = addMonths(month, -1)
-  const headline = `${current ? `Au ${nth} ${monthName(month)}` : `En ${monthName(month)}`}, tu as dépensé ${m(spent)}${
+  const compared = `${
     !was ? '' : spent === was ? `, autant qu’${then}` : `, ${m(Math.abs(spent - was))} de ${spent > was ? 'plus' : 'moins'} qu’${then}`}.`
   // Ce qui explique l'écart : le budget qui a le plus bougé dans le même sens que le total, même s'il n'a plus aucune dépense.
   const diffOf = (c: Category) => (nowCut[c.id] ?? 0) - (before[c.id] ?? 0)
@@ -109,7 +109,7 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
       </header>
       {empty ? <p className="py-10 text-lg">{txs.length ? 'Aucune opération sur ces six mois.' : 'Ajoute quelques opérations : tes tendances apparaîtront ici.'}</p> : (
         <>
-          <p className="max-w-3xl font-display text-2xl leading-snug font-semibold text-balance lg:text-3xl">{headline}</p>
+          <p className="max-w-3xl font-display text-2xl leading-snug font-semibold text-balance lg:text-3xl">{current ? `Au ${nth} ${monthName(month)}` : `En ${monthName(month)}`}, tu as dépensé <span className={tone(-spent)}>{m(spent)}</span>{compared}</p>
           {reason && <p className="mt-2 max-w-3xl text-lg text-soft">{reason}</p>}
           <div className="mt-9 grid gap-12 lg:mt-11 lg:grid-cols-[5fr_6fr] lg:gap-8 xl:gap-14">
             <MonthLine month={month} txs={txs} categories={categories} currency={currency} />
@@ -157,7 +157,7 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
                 <li key={c.id} className="min-w-0"><button className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3.5 rounded-2xl p-2 text-left hover:bg-field" onClick={() => open({ kind: 'envelope', id: c.id, month })}>
                   <span className="relative size-11 shrink-0 overflow-hidden rounded-xl"><Art scene={c.scene} tint={c.tint} /></span>
                   <span className="min-w-0 flex-1 leading-snug">
-                    <span className="flex justify-between gap-3 font-semibold"><span className="truncate">{c.name}</span><span className="tnum shrink-0">{m(now[c.id] ?? 0)}</span></span>
+                    <span className="flex justify-between gap-3 font-semibold"><span className="truncate">{c.name}</span><span className={`tnum shrink-0 ${tone(-(now[c.id] ?? 0))}`}>{m(now[c.id] ?? 0)}</span></span>
                     <span className="tnum block text-sm text-soft">{!now[c.id] ? `Rien ce mois-ci, ${m(before[c.id])} ${then}` : <>{part || 'Moins de 1'} %{!was ? ' de tes dépenses' : !before[c.id] ? `, rien ${then}` : diff === 0 ? ', sans changement' : `, ${m(Math.abs(diff))} de ${diff > 0 ? 'plus' : 'moins'}`}</>}</span>
                   </span>
                 </button></li>
@@ -169,8 +169,8 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
           <h2 id="t-flow" className="text-xl font-bold">Revenus et dépenses sur six mois</h2>
           <p className="mt-3 text-sm text-soft">{monthLabel(f.month)}{f.month === thisMonth && ', mois en cours'}</p>
           <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
-            {([['Revenus', 'bg-in', f.income], ['Dépenses', 'bg-out', f.expense]] as const).map(([l, bg, v]) => (
-              <span key={l} className="tnum flex items-center gap-2"><span className={`size-3 rounded-sm ${bg}`} />{l}<strong>{m(v)}</strong></span>
+            {([['Revenus', 'bg-in', f.income, tone(f.income)], ['Dépenses', 'bg-out', f.expense, tone(-f.expense)]] as const).map(([l, bg, v, color]) => (
+              <span key={l} className="tnum flex items-center gap-2"><span className={`size-3 rounded-sm ${bg}`} />{l}<strong className={color}>{m(v)}</strong></span>
             ))}
           </div>
           <p className="tnum mt-1 text-sm text-soft">Revenus moins dépenses : <span className={`font-semibold ${tone(f.income - f.expense)}`}>{money(f.income - f.expense, currency, { sign: true })}</span></p>
@@ -201,7 +201,7 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
             <summary className="py-3 font-semibold">Voir les chiffres</summary>
             <table className="tnum w-full text-right">
               <thead><tr className="text-soft"><th scope="col" className="py-1.5 text-left font-medium">Mois</th><th scope="col" className="font-medium">Revenus</th><th scope="col" className="font-medium">Dépenses</th></tr></thead>
-              <tbody>{h.map((x) => <tr key={x.month} className={`border-t border-line ${x.month === month ? 'font-bold' : ''}`}><th scope="row" className={`py-2 text-left ${x.month === month ? '' : 'font-medium'}`}>{monthLabel(x.month)}</th><td className="pl-2">{m(x.income)}</td><td className="pl-2">{m(x.expense)}</td></tr>)}</tbody>
+              <tbody>{h.map((x) => <tr key={x.month} className={`border-t border-line ${x.month === month ? 'font-bold' : ''}`}><th scope="row" className={`py-2 text-left ${x.month === month ? '' : 'font-medium'}`}>{monthLabel(x.month)}</th><td className={`pl-2 ${tone(x.income)}`}>{m(x.income)}</td><td className={`pl-2 ${tone(-x.expense)}`}>{m(x.expense)}</td></tr>)}</tbody>
             </table>
           </details>
         </section>

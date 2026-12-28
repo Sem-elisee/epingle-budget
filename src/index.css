@@ -33,8 +33,8 @@
   color-scheme: light;
   --page: #ffffff; --raised: #ffffff; --field: #eef2f7; --line: #d8e0ea;
   --ink: #12233d; --soft: #526179; --brand: #1f55c4; --on-brand: #ffffff; --alert: #b3201b;
-  --in: #2f6bde; --out: #d8691a;
-  /* Chiffres des opérations : revenu en vert, dépense en rouge. */
+  --in: #23a05c; --out: #b3201b;
+  /* Revenu en vert, dépense en rouge : --in et --out pour les graphiques, --gain et --loss pour les chiffres. */
   --gain: #14713a; --loss: #c3241d;
   /* Sur papier clair (nuage, étiquettes, aplats teintés) : identiques dans les deux thèmes. */
   --paper-ink: #12233d; --paper-soft: #526179; --paper-brand: #1f55c4; --paper-alert: #b3201b;
@@ -43,7 +43,7 @@
   color-scheme: dark;
   --page: #0e1726; --raised: #17233a; --field: #213049; --line: #34455f;
   --ink: #eef4fc; --soft: #aab9ce; --brand: #7fb0ff; --on-brand: #0a1a33; --alert: #ff8a7a;
-  --in: #5b8def; --out: #e2813a;
+  --in: #40b475; --out: #cf3f34;
   --gain: #5fd394; --loss: #ff8a7a;
 }
 

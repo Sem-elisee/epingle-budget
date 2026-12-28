@@ -145,7 +145,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
           <dl className="flex flex-wrap gap-x-10 gap-y-3">
             {([['income', 'Entrées', ArrowDownLeft], ['expense', 'Sorties', ArrowUpRight]] as const).map(([type, label, Icon]) => (kind === type || (kind === 'all' && (!text || sums[type] > 0))) && (
               <div key={type} className="grid grid-cols-[auto_1fr] items-center gap-x-3">
-                <span aria-hidden="true" className={`row-span-2 grid size-11 place-items-center rounded-full ${type === 'income' ? 'bg-in text-white' : 'border-2 border-out text-out'}`}><Icon size={22} strokeWidth={2.4} /></span>
+                <span aria-hidden="true" className={`row-span-2 grid size-11 place-items-center rounded-full ${type === 'income' ? 'bg-in text-page' : 'border-2 border-out text-out'}`}><Icon size={22} strokeWidth={2.4} /></span>
                 <dt className="text-sm text-soft">{label}</dt>
                 <dd className={`font-display text-2xl leading-tight font-bold lg:text-3xl ${tone(type === 'income' ? sums[type] : -sums[type])}`}>{money(sums[type], currency)}</dd>
               </div>

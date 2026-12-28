@@ -32,13 +32,12 @@ tbody[data-day] { scroll-margin-top: 3.5rem; }
 /* Le bouton « Effacer » de l'app remplace celui du navigateur, trop petit pour le doigt. */
 .lists-search::-webkit-search-cancel-button { display: none; }
 
-/* Graphique : le mois choisi en pleine couleur, les autres en retrait. */
+/* Graphique : mêmes couleurs pour tous les mois, le mois choisi se voit à son fond et à son nom. */
 .lists-bar { width: 40%; max-width: 1.5rem; border-radius: 4px 4px 0 0; }
-.lists-bar-in { background: color-mix(in oklab, var(--in) 45%, var(--page)); }
-.lists-bar-out { background: color-mix(in srgb, var(--out) 45%, var(--page)); }
+.lists-bar-in { background: var(--in); }
+.lists-bar-out { background: var(--out); }
 .lists-name { color: var(--soft); }
-.lists-month:is(:hover, :focus-visible, [aria-pressed='true']) .lists-bar-in { background: var(--in); }
-.lists-month:is(:hover, :focus-visible, [aria-pressed='true']) .lists-bar-out { background: var(--out); }
+.lists-month:hover { background: color-mix(in oklab, var(--ink) 4%, transparent); }
 .lists-month[aria-pressed='true'] { background: color-mix(in oklab, var(--ink) 6%, transparent); }
 .lists-month[aria-pressed='true'] .lists-name { color: var(--ink); font-weight: 700; }
 

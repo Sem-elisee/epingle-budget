@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { addMonths, dayInMonth, daysInMonth, monthLabel, monthName, monthOf, shortDate, today } from '../lib/dates'
-import { compact, money } from '../lib/format'
+import { compact, money, tone } from '../lib/format'
 import { showOperations } from '../lib/journal'
 import type { Category, Tx } from '../lib/types'
 
@@ -62,12 +62,12 @@ export function MonthLine({ month, txs, categories, currency }: { month: string;
       <h2 id="t-month" className="text-xl font-bold">Ton mois jour par jour</h2>
       <p className="mt-3 text-sm text-soft">Total dépensé au {shortDate(dayInMonth(month, day))}</p>
       <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
-        <span className="tnum flex items-center gap-2"><span className="h-1 w-4 rounded-full bg-out" /><span className="first-letter:uppercase">{monthName(month)}</span><strong>{m(now[day - 1])}</strong></span>
-        {hasBefore && <span className="tnum flex items-center gap-2"><span className="lists-dash" /><span className="first-letter:uppercase">{monthName(prev)}</span><strong>{m(beforeAt)}</strong></span>}
+        <span className="tnum flex items-center gap-2"><span className="h-1 w-4 rounded-full bg-out" /><span className="first-letter:uppercase">{monthName(month)}</span><strong className={tone(-now[day - 1])}>{m(now[day - 1])}</strong></span>
+        {hasBefore && <span className="tnum flex items-center gap-2"><span className="lists-dash" /><span className="first-letter:uppercase">{monthName(prev)}</span><strong className={tone(-beforeAt)}>{m(beforeAt)}</strong></span>}
       </div>
       {/* Hauteur fixe : le graphique ne bouge pas sous le doigt quand le jour change. */}
       <p className="mt-1 line-clamp-2 h-10 text-sm text-soft">
-        {list.length ? <>Ce jour-là : <span className="tnum font-semibold text-ink">{m(spentToday)}</span>, {list.length > 1 && 'surtout '}{label(list[0])}</> : 'Rien dépensé ce jour-là.'}
+        {list.length ? <>Ce jour-là : <span className="tnum font-semibold text-loss">{m(spentToday)}</span>, {list.length > 1 && 'surtout '}{label(list[0])}</> : 'Rien dépensé ce jour-là.'}
       </p>
       <div className="mt-4 mb-8 h-60 pl-12 lg:h-auto lg:min-h-64 lg:flex-1">
         <div className="lists-plot relative h-full cursor-crosshair touch-pan-y" onPointerDown={(e) => { undo.current = picked; pick(e) }} onPointerMove={pick} onPointerLeave={() => setHover(null)}
@@ -79,7 +79,7 @@ export function MonthLine({ month, txs, categories, currency }: { month: string;
             </div>
           ))}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible" fill="none" strokeLinejoin="round" strokeLinecap="round">
-            <path d={`${path(now)}L${x(lastDay)} 100L0 100Z`} fill="var(--out)" opacity=".1" />
+            <path d={`${path(now)}L${x(lastDay)} 100L0 100Z`} fill="var(--soft)" opacity=".12" />
             {hasBefore && <path d={path(before)} stroke="var(--soft)" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />}
             <path d={path(now)} stroke="var(--out)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
           </svg>
@@ -101,7 +101,7 @@ export function MonthLine({ month, txs, categories, currency }: { month: string;
         <table className="tnum w-full text-right">
           <caption className="sr-only">Dépenses de {monthLabel(month)}, jour par jour</caption>
           <thead><tr className="text-soft"><th scope="col" className="py-1.5 text-left font-medium">Jour</th><th scope="col" className="font-medium">Dépensé</th><th scope="col" className="font-medium">Total</th></tr></thead>
-          <tbody>{spentDays.map((d) => <tr key={d.day} className="border-t border-line"><th scope="row" className="py-2 text-left font-medium">{shortDate(dayInMonth(month, d.day))}</th><td className="pl-2">{m(d.spent)}</td><td className="pl-2">{m(d.sum)}</td></tr>)}</tbody>
+          <tbody>{spentDays.map((d) => <tr key={d.day} className="border-t border-line"><th scope="row" className="py-2 text-left font-medium">{shortDate(dayInMonth(month, d.day))}</th><td className="pl-2 text-loss">{m(d.spent)}</td><td className="pl-2 text-loss">{m(d.sum)}</td></tr>)}</tbody>
         </table>
       </details>
     </section>

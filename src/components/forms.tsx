@@ -124,7 +124,7 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
               {usual.map((t) => (
                 <button key={t.id} type="button" className="min-h-11 shrink-0 rounded-full bg-field px-4 text-sm font-medium"
                   onClick={() => { setAmount(toInput(t.amount)); setCat(t.categoryId); setNote(t.note) }}>
-                  {t.note} <span className="tnum text-soft">{money(t.amount, currency)}</span>
+                  {t.note} <span className={`tnum ${t.type === 'income' ? 'text-gain' : 'text-loss'}`}>{money(t.amount, currency)}</span>
                 </button>
               ))}
             </div>
@@ -221,7 +221,7 @@ function Envelope({ id, month, open, close }: Nav & { id: string; month: string 
   const list = txs.filter((t) => t.categoryId === id && monthOf(t.date) === month).sort((a, b) => b.date.localeCompare(a.date))
   return (
     <Sheet title={c.name} onClose={close} art={<LevelArt level={c.budget ? 1 - spent / c.budget : 1} scene={c.scene} tint={c.tint} />}>
-      <p className={`tnum font-display text-4xl leading-tight font-extrabold tracking-tight break-words ${c.budget && left < 0 ? 'text-alert' : ''}`}>{money(c.budget ? Math.abs(left) : spent, currency)}</p>
+      <p className={`tnum font-display text-4xl leading-tight font-extrabold tracking-tight break-words ${c.budget ? (left < 0 ? 'text-alert' : '') : spent ? 'text-loss' : ''}`}>{money(c.budget ? Math.abs(left) : spent, currency)}</p>
       <p className="text-soft">{!c.budget ? `dépensés en ${when}, sans plafond` : left < 0 ? `de dépassement en ${when}` : `restants en ${when}`}</p>
       {c.budget > 0 && <Gauge level={left / c.budget} tint={c.tint} label={left < 0 ? 'Plafond dépassé' : `Reste ${Math.round((left / c.budget) * 100)} %`} detail={`${money(spent, currency)} sur ${money(c.budget, currency)}`} />}
       <div className="mt-5 flex flex-wrap gap-2">
