@@ -61,3 +61,8 @@ button.lists-tile:hover { box-shadow: 0 0 0 3px var(--ink); }
   .lists-value { font-size: 1.125rem; }
 }
 @container (max-width: 110px) { .lists-tag { padding-inline: .6rem; } .lists-label { font-size: .875rem; } .lists-value, .lists-more { font-size: .8125rem; } }
+
+/* Courbe du mois : trait plein pour le mois choisi, pointillé gris pour celui d'avant. */
+.lists-dash { width: 1.1rem; border-top: 2px dashed var(--soft); }
+.lists-dot { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--page); }
+.lists-plot:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 6px; border-radius: 4px; }

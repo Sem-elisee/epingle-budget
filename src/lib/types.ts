@@ -57,6 +57,8 @@ export type Theme = 'auto' | 'light' | 'dark'
 export interface Data {
   ready: boolean
   name: string
+  /** Photo de profil, carrée et réduite, en data URL. */
+  avatar?: string
   currency: string
   theme: Theme
   categories: Category[]

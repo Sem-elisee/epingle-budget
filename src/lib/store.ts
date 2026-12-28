@@ -21,7 +21,7 @@ export const STARTERS = [
 ]
 const FALLBACK = [cat('autre', 'Divers', 'autre', 'citron'), cat('salaire', 'Salaire', 'salaire', 'pistache', 0, 'income'), cat('autres-revenus', 'Autres revenus', 'cadeau', 'orange', 0, 'income')]
 
-const empty: Data = { ready: false, name: '', currency: 'EUR', theme: 'auto', categories: [], txs: [], recurring: [], goals: [] }
+const empty: Data = { ready: false, name: '', avatar: undefined, currency: 'EUR', theme: 'auto', categories: [], txs: [], recurring: [], goals: [] }
 
 /** Arrondit une proposition à un nombre lisible (deux chiffres significatifs). */
 const nice = (cents: number) => {

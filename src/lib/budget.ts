@@ -106,9 +106,10 @@ export function parseBackup(text: string): Omit<Data, 'ready'> {
       (g.photo === undefined || (isStr(g.photo) && g.photo.startsWith('data:image/'))) &&
       (g.deadline === undefined || isDate(g.deadline)) && (g.done === undefined || typeof g.done === 'boolean') &&
       Array.isArray(g.deposits) && g.deposits.every((x: any) => isStr(x?.id) && Number.isSafeInteger(x.amount) && isDate(x.date)))
+  if (d.avatar !== undefined && !(isStr(d.avatar) && d.avatar.startsWith('data:image/'))) throw new Error('format')
   if (!ok || !/^[A-Z]{3}$/.test(d.currency)) throw new Error('format')
   return {
-    name: isStr(d.name) ? d.name : '', currency: d.currency,
+    name: isStr(d.name) ? d.name : '', avatar: d.avatar, currency: d.currency,
     theme: d.theme === 'light' || d.theme === 'dark' ? d.theme : 'auto',
     categories: d.categories, txs: d.txs, recurring: d.recurring, goals: d.goals,
   }

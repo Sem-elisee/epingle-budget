@@ -9,13 +9,13 @@ export const hideToast = () => useToast.setState({ toast: null })
 
 /** Exécute une action, l'annonce, et propose de revenir à l'état d'avant. */
 export function withUndo(action: () => void, text: string | (() => string)) {
-  const { categories, txs, recurring, goals } = useStore.getState()
+  const { avatar, categories, txs, recurring, goals } = useStore.getState()
   action()
   useToast.setState({
     toast: {
       id: ++count,
       text: typeof text === 'string' ? text : text(),
-      undo: () => { useStore.getState().patch({ categories, txs, recurring, goals }); hideToast() },
+      undo: () => { useStore.getState().patch({ avatar, categories, txs, recurring, goals }); hideToast() },
     },
   })
 }

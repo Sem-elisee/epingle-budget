@@ -9,6 +9,7 @@ import { useLock } from '../lib/lock'
 import { PinSheet } from '../components/Pin'
 import { money } from '../lib/format'
 import { useStore } from '../lib/store'
+import { Avatar } from '../components/ui'
 
 export function MonthNav({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const now = monthOf(today())
@@ -169,7 +170,10 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
   return (
     <>
       <header className="mb-6">
-        <div className="mb-1 -ml-3 sm:mb-4"><MonthNav month={month} setMonth={setMonth} /></div>
+        <div className="mb-2 -ml-3 flex items-center justify-between gap-2 sm:mb-4">
+          <MonthNav month={month} setMonth={setMonth} />
+          <a href="#reglages" aria-label="Ton profil" className="shrink-0 rounded-full lg:hidden"><Avatar src={data.avatar} name={data.name} className="size-11 text-lg" /></a>
+        </div>
         <div className={`grid gap-3 sm:gap-5 ${due.length ? 'lg:grid-cols-[minmax(0,1fr)_17rem]' : ''}`}>
           <div className="board-month relative overflow-hidden rounded-[1.75rem] sm:rounded-[2.25rem]">
             <MonthArt month={month} level={level} />

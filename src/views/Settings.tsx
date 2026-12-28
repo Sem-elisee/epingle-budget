@@ -1,8 +1,9 @@
-import { Archive, Download, FileSpreadsheet, FolderOpen, History, Keyboard, Lock, MonitorSmartphone, Palette, Repeat, Upload, UserRound, type LucideIcon } from 'lucide-react'
+import { Archive, Camera, Download, FileSpreadsheet, FolderOpen, History, Keyboard, Lock, MonitorSmartphone, Palette, Repeat, Upload, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { AvatarSheet, pickImage, type Picked } from '../components/AvatarSheet'
 import { PinSheet } from '../components/Pin'
 import { RecurringList } from '../components/forms'
-import { DangerButton, Field, Segmented } from '../components/ui'
+import { Avatar, DangerButton, Field, Segmented } from '../components/ui'
 import { parseBackup, toCsv } from '../lib/budget'
 import { backupName, desktop, idFromFile } from '../lib/backup'
 import { today } from '../lib/dates'
@@ -11,6 +12,7 @@ import { CURRENCIES } from '../lib/format'
 import { clearPin, lockNow, useLock } from '../lib/lock'
 import { useStore } from '../lib/store'
 import { TINTS } from '../lib/tints'
+import { withUndo } from '../lib/toast'
 import type { Data, Tint } from '../lib/types'
 
 const Block = ({ title, icon: Icon, tint, state, children }: { title: string; icon: LucideIcon; tint: Tint; state?: ReactNode; children: ReactNode }) => (
@@ -32,13 +34,16 @@ export function Settings() {
   const refresh = () => { void desktop?.listBackups().then(setSaves).catch(() => setSaves([])) }
   useEffect(refresh, [])
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [picked, setPicked] = useState<Picked | null>(null)
+  const [photoError, setPhotoError] = useState(false)
+  const closePhoto = () => { if (picked) URL.revokeObjectURL(picked.url); setPicked(null) }
   const installed = isInstalled()
   const last = saves[0] && idFromFile(saves[0]).split('-save-')[1]
 
   const backup = async () => {
-    const { name, currency, theme, categories, txs, recurring, goals } = s
+    const { name, avatar, currency, theme, categories, txs, recurring, goals } = s
     const { id, file } = backupName(name)
-    const content = JSON.stringify({ app: 'epingle', version: 1, id, name, currency, theme, categories, txs, recurring, goals })
+    const content = JSON.stringify({ app: 'epingle', version: 1, id, name, avatar, currency, theme, categories, txs, recurring, goals })
     try {
       if (desktop) {
         const saved = await desktop.saveBackup(file, content)
@@ -67,7 +72,24 @@ export function Settings() {
       <h1 className="mb-6 text-4xl font-extrabold tracking-tight">Réglages</h1>
       <div className="grid grid-cols-1 items-start gap-4 min-[1180px]:grid-cols-2 min-[1180px]:gap-5">
       <div className="grid min-w-0 grid-cols-1 gap-4 min-[1180px]:gap-5">
-      <Block title="Ton nom" icon={UserRound} tint="rose">
+      <Block title="Ton profil" icon={UserRound} tint="rose">
+        <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <label htmlFor="photo" className="cursor-pointer rounded-full"><Avatar src={s.avatar} name={s.name} className="size-24 text-4xl" /></label>
+          <div className="flex flex-wrap gap-2">
+            <label className="btn btn-quiet cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-brand">
+              <Camera size={18} />{s.avatar ? 'Changer ma photo' : 'Ajouter ma photo'}
+              <input id="photo" type="file" accept="image/*" className="sr-only" onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                try { setPicked(await pickImage(file)); setPhotoError(false) } catch { setPhotoError(true) }
+              }} />
+            </label>
+            {s.avatar && <button className="btn btn-danger" onClick={() => withUndo(() => s.patch({ avatar: undefined }), 'Photo retirée.')}>Retirer</button>}
+          </div>
+          {picked && <AvatarSheet picked={picked} onClose={closePhoto} onSave={(avatar) => { withUndo(() => s.patch({ avatar }), 'Photo enregistrée.'); closePhoto() }} />}
+          {photoError && <p role="alert" className="w-full text-sm font-medium text-alert">Cette image ne s’ouvre pas. Essaie un fichier JPEG ou PNG.</p>}
+        </div>
         <Field label="Prénom ou nom" hint={`Tes sauvegardes s’appelleront ${backupName(s.name).id}`}>
           <input className="field" maxLength={30} autoComplete="given-name" value={s.name} onChange={(e) => s.patch({ name: e.target.value })} />
         </Field>

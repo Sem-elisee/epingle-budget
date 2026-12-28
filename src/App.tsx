@@ -2,6 +2,7 @@ import { ChartColumn, LayoutDashboard, List, Lock, Plus, Settings as Cog } from 
 import { useCallback, useEffect, useState } from 'react'
 import { LockScreen } from './components/Pin'
 import { Toaster } from './components/Toaster'
+import { Avatar } from './components/ui'
 import { Sheets, type SheetState } from './components/forms'
 import { addMonths, monthOf, today } from './lib/dates'
 import { loadLock, lockNow, useLock } from './lib/lock'
@@ -64,6 +65,8 @@ export function App() {
   const disk = useDisk()
   const [loaded, setLoaded] = useState(useStore.persist.hasHydrated())
   const ready = useStore((s) => s.ready)
+  const name = useStore((s) => s.name)
+  const avatar = useStore((s) => s.avatar)
   const [tab, setTab] = useState<Tab>(readTab)
   const [month, setMonth] = useState(() => monthOf(today()))
   const [sheet, setSheet] = useState<SheetState>(null)
@@ -134,7 +137,7 @@ export function App() {
         <p className="mb-8 hidden items-center gap-2.5 px-2 font-display text-2xl font-extrabold tracking-tight lg:flex"><img src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 size-10 rounded-xl" />Épingle</p>
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center lg:mx-0 lg:flex lg:max-w-none lg:flex-1 lg:flex-col lg:items-stretch lg:gap-1.5">
           {TABS.map(([id, label, Icon], i) => (
-            <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}
+            <a key={id} href={`#${id}`} onClick={() => { if (tab === id) scrollTo(0, 0) }} aria-current={tab === id ? 'page' : undefined}
               className={`flex min-h-15 flex-col items-center justify-center gap-0.5 text-[.7rem] font-semibold min-[360px]:text-xs lg:min-h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-full lg:px-4 lg:text-base ${i > 1 ? 'order-3 lg:order-none' : ''} ${tab === id ? 'text-ink lg:bg-ink lg:text-page' : 'text-soft lg:hover:bg-page lg:hover:text-ink'}`}>
               <span className="panels-tab-icon"><Icon size={22} strokeWidth={tab === id ? 2.5 : 2} /></span>{label}
             </a>
@@ -142,7 +145,10 @@ export function App() {
           <button className="btn btn-main panels-add order-2 mx-auto size-14 p-0! lg:order-none lg:mx-0 lg:mt-5 lg:h-13 lg:w-full" aria-label="Ajouter une opération" title="Ajouter (N)" onClick={() => setSheet({ kind: 'tx' })}>
             <Plus size={24} /><span className="hidden lg:inline">Ajouter</span>
           </button>
-          {enabled && <button className="btn mt-auto hidden text-soft hover:bg-page hover:text-ink lg:flex" title="Verrouiller (L)" onClick={lockNow}><Lock size={18} />Verrouiller</button>}
+          <a href="#reglages" onClick={() => scrollTo(0, 0)} className="mt-auto hidden min-h-14 items-center gap-3 rounded-full p-1.5 pr-4 font-semibold hover:bg-page lg:flex">
+            <Avatar src={avatar} name={name} className="size-11 text-lg" /><span className="min-w-0 truncate">{name.trim() || 'Ton profil'}</span>
+          </a>
+          {enabled && <button className="btn hidden text-soft hover:bg-page hover:text-ink lg:flex" title="Verrouiller (L)" onClick={lockNow}><Lock size={18} />Verrouiller</button>}
         </div>
       </nav>
       <main className="mx-auto max-w-7xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-32 sm:px-8 lg:px-12 lg:pt-10 lg:pb-16">

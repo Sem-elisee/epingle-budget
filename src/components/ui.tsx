@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { UserRound, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SCENES, TINTS } from '../lib/tints'
 import type { Scene, Tint } from '../lib/types'
@@ -96,6 +96,15 @@ export function Gauge({ level, tint, label, detail }: { level: number; tint: Tin
       </div>
       <p className="tnum mt-2 flex flex-wrap justify-between gap-x-4 text-sm"><span className="font-semibold">{label}</span><span className="text-soft">{detail}</span></p>
     </div>
+  )
+}
+
+/** Photo de profil, sinon l'initiale du nom, sinon une silhouette. `className` donne la taille. */
+export function Avatar({ src, name, className }: { src?: string; name: string; className: string }) {
+  return (
+    <span aria-hidden="true" className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-ink font-display font-bold text-page ${className}`}>
+      {src ? <img src={src} alt="" className="size-full object-cover" /> : name.trim() ? [...name.trim()][0].toUpperCase() : <UserRound className="size-1/2" />}
+    </span>
   )
 }
 

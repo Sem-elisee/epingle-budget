@@ -88,6 +88,11 @@ describe('sauvegarde', () => {
     categories: [{ id: 'a', name: 'Courses', scene: 'courses', tint: 'rose', type: 'expense', budget: 0 }], txs: [tx({ note: '=1+1;"x"' })],
   }
   it('aller-retour', () => expect(parseBackup(JSON.stringify({ app: 'epingle', ...data })).txs).toEqual(data.txs))
+  it('garde la photo de profil, refuse une adresse externe', () => {
+    const avatar = 'data:image/jpeg;base64,AAAA'
+    expect(parseBackup(JSON.stringify({ app: 'epingle', ...data, avatar })).avatar).toBe(avatar)
+    expect(() => parseBackup(JSON.stringify({ app: 'epingle', ...data, avatar: 'https://exemple.fr/x.png' }))).toThrow()
+  })
   it('refuse un fichier abîmé', () => {
     expect(() => parseBackup('{}')).toThrow()
     expect(() => parseBackup(JSON.stringify({ app: 'epingle', ...data, txs: [tx({ categoryId: 'zzz' })] }))).toThrow()
