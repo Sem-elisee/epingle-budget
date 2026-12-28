@@ -1,5 +1,5 @@
 // Génère les icônes PNG et ICO à partir de public/logo.svg.
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import sharp from 'sharp'
 
 const src = 'public/logo.svg'
@@ -11,6 +11,11 @@ await mkdir('build', { recursive: true })
 await logo(180).png().toFile('public/apple-touch-icon.png')
 await logo(48).png().toFile('public/logo-48.png')
 for (const s of [192, 512]) await logo(s).png().toFile(`public/icon-${s}.png`)
+
+// iPhone : fond marine uni pendant le lancement, sinon iOS affiche du blanc avant l'écran d'ouverture.
+await mkdir('public/ios', { recursive: true })
+for (const [w, h, d] of JSON.parse(await readFile('scripts/iphones.json', 'utf8')))
+  await sharp({ create: { width: w * d, height: h * d, channels: 3, background: '#17315C' } }).png({ palette: true, colours: 2, compressionLevel: 9 }).toFile(`public/ios/${w * d}x${h * d}.png`)
 
 // macOS : coins arrondis et marge transparente.
 await sharp({ create: { width: 1024, height: 1024, channels: 4, background: '#0000' } })

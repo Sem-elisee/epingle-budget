@@ -12,8 +12,64 @@
     <link rel="icon" href="./logo-48.png?v=3" sizes="48x48" type="image/png" />
     <link rel="icon" href="./logo.svg?v=3" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=3" />
+    <style>
+      /* Écran d'ouverture, sur téléphone seulement. Tout est ici pour s'afficher avant le reste ;
+         « device » mesure l'appareil et non la fenêtre : un PC tactile à fenêtre étroite n'est pas un téléphone.
+         public/ouverture.js le retient à une fois par ouverture. --passe : temps déjà écoulé avant un rechargement. */
+      #ouverture { display: none; }
+      @media (pointer: coarse) and (max-device-width: 599px), (pointer: coarse) and (max-device-height: 499px) {
+        #ouverture {
+          position: fixed; inset: 0; z-index: 100; min-height: 100dvh; display: grid; place-items: center; overflow: hidden;
+          background: #17315c; font-size: min(17.5vw, 24vh, 5rem); line-height: 1; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+          animation: ouverture-sort .44s cubic-bezier(.6, 0, .25, 1) calc(1.86s - var(--passe, 0s)) both;
+        }
+        [data-ouverture='finie'] #ouverture { display: none; }
+        #ouverture > div { display: flex; align-items: center; gap: .22em; }
+        #ouverture svg { display: block; overflow: visible; }
+        #ouverture > div > svg { animation: ouverture-place .42s cubic-bezier(.4, 0, .1, 1) calc(.62s - var(--passe, 0s)) both; }
+        #ouverture g path { fill: none; stroke-dasharray: 1 2; animation: ouverture-trace .42s cubic-bezier(.35, 0, .5, 1) calc(.04s - var(--passe, 0s)) both; }
+        #ouverture .part { animation: ouverture-detache .4s cubic-bezier(.3, 1.9, .5, 1) calc(.58s - var(--passe, 0s)) both; }
+        #ouverture .part path { animation-duration: .16s; animation-timing-function: ease-out; animation-delay: calc(.43s - var(--passe, 0s)); }
+        #ouverture p { display: flex; margin: 0; fill: #fff; }
+        #ouverture p svg { animation: ouverture-lettre .42s cubic-bezier(.3, 1.6, .5, 1) calc(.9s + var(--i) * .08s - var(--passe, 0s)) both; }
+        [data-ouverture='passee'] #ouverture { animation: ouverture-passe .3s cubic-bezier(.5, 0, .2, 1) both; }
+      }
+      @keyframes ouverture-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+      @keyframes ouverture-detache { from { transform: translate(-32px, 32px); } }
+      @keyframes ouverture-place { from { transform: translateX(1.713em) scale(1.35); } }
+      @keyframes ouverture-lettre { from { transform: translateY(.62em); opacity: 0; } 45% { opacity: 1; } }
+      @keyframes ouverture-sort { to { transform: translateY(-100%); visibility: hidden; } }
+      @keyframes ouverture-passe { to { transform: translateY(-100%); visibility: hidden; } }
+      @keyframes ouverture-fondu { to { opacity: 0; visibility: hidden; } }
+      /* !important : index.css coupe toutes les animations dans ce mode, et l'écran resterait. */
+      @media (prefers-reduced-motion: reduce) {
+        #ouverture { animation: ouverture-fondu .15s linear calc(.9s - var(--passe, 0s)) both !important; }
+        [data-ouverture='passee'] #ouverture { animation: ouverture-passe .01s both !important; }
+        #ouverture * { animation: none !important; }
+      }
+    </style>
   </head>
   <body>
+    <div id="ouverture" aria-hidden="true">
+      <!-- Lu avant le dessin : après un rechargement, l'animation reprend où elle en était, ou ne s'affiche pas. -->
+      <script src="./ouverture.js"></script>
+      <div>
+        <!-- Même dessin que logo.svg, en traits épais pour pouvoir le tracer. -->
+        <svg width=".95em" height=".95em" viewBox="96 72 344 344">
+          <g><path pathLength="1" stroke="#FFC533" stroke-width="160" d="M336 256A80 80 0 1 1 256 176" /><path pathLength="1" stroke="#E9A21C" stroke-width="16" d="M372 256A116 116 0 1 1 256 140" /></g>
+          <g class="part"><path pathLength="1" stroke="#FFF" stroke-width="152" d="M288 148A76 76 0 0 1 364 224" /></g>
+        </svg>
+        <!-- « Budget » en Gabarito 800, en tracés : rien à charger, aucun saut de police. -->
+        <p>
+          <svg style="--i:0" width="0.586em" height=".681em" viewBox="0 -681 586 681"><path d="M51 0V-681H302c59 0 106 7 141 21c35 15 60 36 75 64c16 28 23 63 23 104c0 32-7 60-20 85c-13 24-31 43-55 57c-23 13-50 20-81 20L387-355c39 0 71 7 95 22c24 15 43 35 54 60c12 24 18 52 18 81c0 64-20 112-59 144c-39 32-97 48-175 48H51ZM213-602V-86L157-155H316c22 0 40-5 53-15c13-11 20-25 20-45c0-20-6-35-19-45c-13-10-30-15-52-15H157V-412H304c24 0 41-5 53-14c12-9 18-24 18-43c0-18-6-33-18-42c-12-10-30-15-53-15H160L213-602Z" /></svg>
+          <svg style="--i:1" width="0.553em" height=".681em" viewBox="0 -681 553 681"><path d="M217 13c-36 0-65-5-88-16c-23-11-41-25-54-43c-13-19-22-40-27-65c-5-24-7-50-7-78V-490H203V-207c0 25 5 41 15 49c9 9 22 13 37 13c12 0 24-2 35-6c12-4 24-10 36-18c11-8 23-19 34-31L394-120H344V-490H507V0H387L354-101L413-94c-16 18-34 35-55 52c-21 16-43 30-67 40c-23 10-48 15-74 15Z" /></svg>
+          <svg style="--i:2" width="0.567em" height=".681em" viewBox="0 -681 567 681"><path d="M244 13c-43 0-82-11-116-33c-34-22-61-53-80-92c-19-39-29-83-29-133c0-50 10-95 30-133c19-39 46-70 80-92c34-22 73-33 117-33c42 0 79 10 111 29c31 19 56 48 73 86c17 39 26 86 26 143c0 53-9 99-27 138c-18 38-42 68-74 89c-32 21-69 31-111 31ZM276-143c27 0 49-9 67-28c18-20 27-44 27-74c0-30-9-54-27-74c-18-19-40-29-67-29c-26 0-48 10-65 29c-18 20-27 44-27 74c0 30 9 54 27 74c17 19 39 28 65 28ZM403 0L362-134H371V-345H362V-681H524V0H403Z" /></svg>
+          <svg style="--i:3" width="0.565em" height=".681em" viewBox="0 -681 565 681"><path d="M268 201c-26 0-53-4-81-12c-27-8-53-21-77-39c-23-19-43-43-57-75L44 57L159 0c16 25 32 42 49 53c16 10 36 16 62 16c27 0 50-9 68-27c17-18 26-44 26-79V-178H374V-357H364L406-490H526V-73c0 58-10 107-30 148c-20 41-49 72-88 94c-38 21-85 32-140 32ZM246-25c-44 0-82-10-116-30c-34-21-61-49-80-85c-20-36-29-77-29-123c0-46 9-87 28-123c19-37 45-65 79-86c34-20 72-31 115-31c40 0 75 10 105 31c30 20 54 48 71 84c16 35 25 77 25 125c0 50-8 93-24 129c-17 35-40 62-69 81c-30 19-65 28-105 28ZM279-167c27 0 49-9 67-28c17-18 26-41 26-68c0-29-9-52-26-70c-18-19-40-28-67-28c-27 0-49 9-67 28c-18 18-27 42-27 70c0 27 9 50 27 68c18 19 40 28 67 28Z" /></svg>
+          <svg style="--i:4" width="0.527em" height=".681em" viewBox="0 -681 527 681"><path d="M266 9c-49 0-92-10-129-31c-38-21-66-50-87-88c-20-38-31-83-31-135c0-50 11-94 31-133c21-39 49-69 87-91c37-23 80-34 129-34c51 0 95 12 132 35c37 23 65 54 85 93c20 38 30 81 30 128c0 10 0 20-1 29c0 9-1 16-3 21H140V-307H384L370-271c0-31-8-57-25-77c-17-20-42-30-77-30c-32 0-57 9-76 28c-19 19-28 44-28 75V-220c0 34 10 60 30 79c20 18 48 28 84 28c28 0 51-6 68-17c17-12 31-26 43-43L497-115c-21 38-51 69-91 91c-40 22-86 33-140 33Z" /></svg>
+          <svg style="--i:5" width="0.409em" height=".681em" viewBox="0 -681 409 681"><path d="M280 8c-58 0-103-14-136-41c-33-28-50-73-50-136V-484L92-490L126-609H256V-213c0 24 6 41 17 51c11 10 25 15 43 15c10 0 20-1 29-3c8-2 16-4 22-6V-4c-13 4-26 7-40 9c-14 2-29 3-47 3ZM18-340V-490H367V-340H18Z" /></svg>
+        </p>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

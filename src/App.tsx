@@ -27,11 +27,14 @@ function useTheme() {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'auto' && mq.matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      // La barre d'état reste marine pendant l'écran d'ouverture (public/ouverture.js).
+      if (document.documentElement.dataset.ouverture === 'visible') return
       document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0e1726' : '#ffffff')
     }
     apply()
     mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
+    addEventListener('ouverture', apply)
+    return () => { mq.removeEventListener('change', apply); removeEventListener('ouverture', apply) }
   }, [theme])
 }
 
