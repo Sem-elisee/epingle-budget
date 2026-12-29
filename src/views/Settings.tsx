@@ -95,7 +95,7 @@ export function Settings() {
       const { id } = JSON.parse(text)
       setPending({ id: typeof id === 'string' ? id : label, data })
       setMsg(null)
-    } catch { setPending(null); setMsg({ ok: false, text: 'Ce fichier n’est pas une sauvegarde Épingle valide. Rien n’a été modifié.' }) }
+    } catch { setPending(null); setMsg({ ok: false, text: 'Ce fichier n’est pas une sauvegarde Budget valide. Rien n’a été modifié.' }) }
   }
 
   return (
@@ -177,7 +177,7 @@ export function Settings() {
               await load(file.name, () => file.text())
             }} />
           </label>
-          <button className="btn btn-quiet" onClick={() => exportFile(`epingle-${today()}.csv`, toCsv(s), 'text/csv')}><FileSpreadsheet size={18} />Exporter pour Excel</button>
+          <button className="btn btn-quiet" onClick={() => exportFile(`budget-${today()}.csv`, toCsv(s), 'text/csv')}><FileSpreadsheet size={18} />Exporter pour Excel</button>
         </div>
         {pending && (
           <div ref={box} role="group" aria-label="Restaurer cette sauvegarde ?" className="mt-4 rounded-2xl bg-page p-4">
@@ -237,7 +237,7 @@ export function Settings() {
           <ul className="space-y-3">
             <li><strong>iPhone et iPad :</strong> ouvre cette page dans Safari, touche Partager, puis « Sur l’écran d’accueil ».</li>
             <li><strong>Mac :</strong> ouvre cette page dans Safari, menu Fichier, puis « Ajouter au Dock ».</li>
-            <li>L’app installée démarre vide. {linked ? 'Pour y retrouver tes données, touche « J’ai déjà Épingle sur un autre appareil » et saisis un code donné ici.' : 'Pour y retrouver tes données, touche Sauvegarder ici, puis Restaurer dans l’app installée.'}</li>
+            <li>L’app installée démarre vide. {linked ? 'Pour y retrouver tes données, touche « J’ai déjà Budget sur un autre appareil » et saisis un code donné ici.' : 'Pour y retrouver tes données, touche Sauvegarder ici, puis Restaurer dans l’app installée.'}</li>
           </ul>
         </Block>
       )}

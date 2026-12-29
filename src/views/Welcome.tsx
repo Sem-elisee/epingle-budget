@@ -44,7 +44,7 @@ export function Welcome() {
       <img data-logo src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 mb-5 size-14 rounded-2xl" />
       <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-6xl xl:text-7xl">Ton budget, épinglé au mur</h1>
       <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
-      {syncAvailable && <button type="button" className="btn mt-2 -ml-5 text-left text-brand underline underline-offset-4" onClick={() => setJoining(true)}>J’ai déjà Épingle sur un autre appareil</button>}
+      {syncAvailable && <button type="button" className="btn mt-2 -ml-5 text-left text-brand underline underline-offset-4" onClick={() => setJoining(true)}>J’ai déjà Budget sur un autre appareil</button>}
       {!installed && <InstallTip className="mt-5 lg:hidden" />}
       {joining && <JoinSheet onClose={() => setJoining(false)} />}
       </div>

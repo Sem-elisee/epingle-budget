@@ -8,11 +8,14 @@ const DIST = path.join(__dirname, '..', 'dist')
 // Origine stable « app://epingle » : les données locales y restent attachées d'une version à l'autre.
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
+// L'app s'appelait « Epingle » : les comptes restent dans ce dossier, sinon elle s'ouvrirait vide.
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'Epingle'))
+
 let win
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 860, minWidth: 380, minHeight: 600, show: false,
-    title: 'Épingle', backgroundColor: '#ffffff',
+    title: 'Budget', backgroundColor: '#ffffff',
     // Installée, l'app prend l'icône de l'exe, nette à toutes les tailles.
     ...(app.isPackaged ? {} : { icon: path.join(__dirname, '..', 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png') }),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },

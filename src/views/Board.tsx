@@ -89,7 +89,7 @@ function Hint({ many }: { many: boolean }) {
   if (creating) return <PinSheet mode="create" onClose={() => setCreating(false)} />
   if (alert) return (
     <div className={box}>
-      <p className="min-w-48 flex-1 font-medium max-sm:mt-1 max-sm:basis-full">{alert === 'update' ? 'Mets Épingle à jour ici : tes appareils ne se synchronisent plus.' : 'Tes appareils ne sont plus reliés. Tes données sont toujours ici.'}</p>
+      <p className="min-w-48 flex-1 font-medium max-sm:mt-1 max-sm:basis-full">{alert === 'update' ? 'Mets Budget à jour ici : tes appareils ne se synchronisent plus.' : 'Tes appareils ne sont plus reliés. Tes données sont toujours ici.'}</p>
       <button className="btn bg-ink text-page" onClick={() => goSettings('Relier mes appareils')}>Voir</button>
     </div>
   )

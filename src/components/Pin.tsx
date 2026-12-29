@@ -73,7 +73,7 @@ export function LockScreen() {
   return (
     <main className="panels-lock mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <img data-logo src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 mb-3 size-18 rounded-3xl" />
-      <h1 className="mb-6 text-3xl font-extrabold tracking-tight">Épingle</h1>
+      <h1 className="mb-6 text-3xl font-extrabold tracking-tight">Budget</h1>
       <Pad label={left > 0 ? `Trop d’essais. Réessaie dans ${s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`}.` : 'Saisis ton code'} disabled={left > 0}
         onPin={async (pin) => {
           if (await checkPin(pin)) return unlock()

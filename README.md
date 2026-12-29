@@ -1,4 +1,4 @@
-# Épingle
+# Budget
 
 Gestion de budget en tableau d'épingles. Chaque budget est une image : sa couleur se vide quand on dépense.
 Les données restent sur l'appareil, sans compte. Une copie chiffrée passe en ligne seulement si on relie plusieurs appareils.

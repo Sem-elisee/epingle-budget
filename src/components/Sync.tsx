@@ -19,7 +19,7 @@ const WHY: Record<SyncErrorCode, string> = {
   notfound: 'La copie en ligne n’existe plus. Sur l’autre appareil, touche « Relier un autre appareil » pour recommencer.',
   full: 'Il n’y a plus de place en ligne. Efface une ancienne copie depuis un appareil relié, puis réessaie.',
   toobig: 'Tes données sont trop lourdes. Retire quelques photos de tes envies, puis réessaie.',
-  update: 'Ton autre appareil a une version plus récente d’Épingle. Ferme puis rouvre l’app ici, ou installe la dernière version.',
+  update: 'Ton autre appareil a une version plus récente de Budget. Ferme puis rouvre l’app ici, ou installe la dernière version.',
   clock: 'Vérifie la date de cet appareil. Tant qu’elle est fausse, rien n’est envoyé ni reçu.',
   storage: 'Cet appareil n’arrive plus à enregistrer. Libère de l’espace : ça reprendra tout seul.',
   invalid: 'Une donnée de cet appareil est abîmée, alors rien n’a été envoyé. La copie en ligne est intacte : ne l’efface pas. Vérifie les dates et les montants de tes dernières opérations.',
@@ -61,7 +61,7 @@ export function SyncState() {
   const since = ago && `, dernière mise à jour ${ago}`
   const [dot, text] = status === 'stopped' ? ['bg-alert', 'Arrêtée']
     : !linked ? ['border-2 border-soft', 'Pas encore relié']
-    : status === 'update' ? ['bg-alert', 'Mise à jour d’Épingle nécessaire']
+    : status === 'update' ? ['bg-alert', 'Mise à jour de Budget nécessaire']
     : status === 'busy' ? ['bg-brand', 'Mise à jour en cours']
     : status === 'offline' ? ['border-2 border-soft', `Hors ligne${since}`]
     : status === 'paused' ? ['border-2 border-soft', `En attente${since}`]
@@ -74,7 +74,7 @@ export function SyncState() {
 function todo(status: SyncStatus, reason: SyncErrorCode | null) {
   if (status === 'offline') return 'Continue normalement. Tes changements partiront dès que la connexion revient.'
   if (status === 'paused') return 'Le service en ligne ne répond pas. Tes changements sont gardés ici et partiront plus tard. Si ça dure plus d’un jour, il faut le réactiver.'
-  if (status === 'update') return 'Ton autre appareil a une version plus récente. Ferme puis rouvre Épingle ici, ou installe la dernière version. En attendant, rien n’est envoyé.'
+  if (status === 'update') return 'Ton autre appareil a une version plus récente. Ferme puis rouvre Budget ici, ou installe la dernière version. En attendant, rien n’est envoyé.'
   if (status === 'error' && reason === 'storage') return WHY.storage
   if (status === 'error') return `Tes données sont intactes ici. ${WHY[reason ?? 'server']}`
   return 'Ce que tu fais ici arrive sur tes autres appareils, et inversement.'
@@ -146,8 +146,8 @@ export function CodeSheet({ onClose }: { onClose: () => void }) {
       </div>
       {error && <Problem>{error}</Problem>}
       <ol className="mt-4 list-decimal space-y-1.5 pl-5 marker:font-bold">
-        <li>Ouvre Épingle sur l’autre appareil. Sur iPhone, prends l’app de l’écran d’accueil.</li>
-        <li>Touche « J’ai déjà Épingle sur un autre appareil », ou « J’ai un code » dans Réglages.</li>
+        <li>Ouvre Budget sur l’autre appareil. Sur iPhone, prends l’app de l’écran d’accueil.</li>
+        <li>Touche « J’ai déjà Budget sur un autre appareil », ou « J’ai un code » dans Réglages.</li>
         <li>Colle le code, ou tape-le. Garde cette fenêtre ouverte jusque-là : la fermer annule le code.</li>
       </ol>
       <p className="mt-3 text-sm text-soft">Ce code donne accès à tes comptes : garde-le pour toi.</p>

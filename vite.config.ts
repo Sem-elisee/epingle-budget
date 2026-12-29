@@ -58,8 +58,8 @@ export default defineConfig(({ mode }) => ({
       injectRegister: false,
       includeAssets: ['logo.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Épingle, mon budget',
-        short_name: 'Épingle',
+        name: 'Budget',
+        short_name: 'Budget',
         description: 'Ton budget sous forme de tableau d’épingles',
         lang: 'fr',
         display: 'standalone',

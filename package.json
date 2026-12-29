@@ -1,9 +1,9 @@
 {
   "name": "epingle-budget",
-  "productName": "Epingle",
-  "version": "1.11.0",
-  "description": "Épingle, le budget en images",
-  "author": "Épingle",
+  "productName": "Budget",
+  "version": "1.11.1",
+  "description": "Budget, le budget en images",
+  "author": "Budget",
   "private": true,
   "packageManager": "pnpm@12.16.1",
   "type": "module",
