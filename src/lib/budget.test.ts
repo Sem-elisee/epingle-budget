@@ -70,7 +70,7 @@ describe('nom des sauvegardes', () => {
   })
   it('reste valable avec un nom difficile', () => {
     expect(backupName('  Élisée / O\'Neil ..\\', d).file).toBe('ELISEE-O-NEIL-save-28-12-2026_00h34.json')
-    expect(backupName('明', d).file).toBe('EPINGLE-save-28-12-2026_00h34.json')
+    expect(backupName('明', d).file).toBe('BUDGET-save-28-12-2026_00h34.json')
   })
 })
 

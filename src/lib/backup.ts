@@ -9,9 +9,9 @@ export const desktop = (globalThis as { epingle?: Desktop }).epingle
 
 const two = (n: number) => String(n).padStart(2, '0')
 
-/** « Sém Élisée » devient « SEM-ELISEE ». Sans nom : « EPINGLE ». */
+/** « Sém Élisée » devient « SEM-ELISEE ». Sans nom : « BUDGET ». */
 export const backupOwner = (name: string) =>
-  name.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+/, '').slice(0, 30).replace(/-+$/, '') || 'EPINGLE'
+  name.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+/, '').slice(0, 30).replace(/-+$/, '') || 'BUDGET'
 
 /** `id` est affiché ; `file` évite « / » et « : », interdits dans un nom de fichier Windows. */
 export function backupName(name: string, d = new Date()) {

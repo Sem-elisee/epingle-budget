@@ -1,10 +1,10 @@
-import { Archive, Camera, ChevronDown, Download, FileSpreadsheet, FolderOpen, History, Keyboard, Lock, Link2, MonitorSmartphone, Palette, Repeat, Upload, UserRound, type LucideIcon } from 'lucide-react'
+import { Archive, Camera, ChevronDown, Download, FileSpreadsheet, FolderOpen, History, Keyboard, Lock, Link2, MonitorSmartphone, Palette, Repeat, TriangleAlert, Upload, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AvatarSheet, pickImage, type Picked } from '../components/AvatarSheet'
 import { PinSheet } from '../components/Pin'
 import { RecurringList } from '../components/forms'
 import { extent, extentOf, SyncPanel, SyncState, wipe } from '../components/Sync'
-import { Avatar, DangerButton, Field, Segmented } from '../components/ui'
+import { Avatar, Field, Segmented, Sheet } from '../components/ui'
 import { parseBackup, toCsv } from '../lib/budget'
 import { backupName, desktop, idFromFile } from '../lib/backup'
 import { dayLabel, iso, today } from '../lib/dates'
@@ -39,6 +39,45 @@ function Block({ title, icon: Icon, tint, state, brief, start = false, children 
   )
 }
 
+/** Dernière étape avant de tout perdre : dit ce qui part, et propose la sauvegarde. */
+function WipeSheet({ linked, onBackup, onClose }: { linked: boolean; onBackup: () => Promise<boolean>; onClose: () => void }) {
+  const { txs, categories, goals } = useStore()
+  const [saved, setSaved] = useState<'non' | 'oui' | 'echec'>('non')
+  const [busy, setBusy] = useState(false)
+  // Le second clic d'un double-clic ne ferme pas la fenêtre et n'efface rien.
+  const opened = useRef(performance.now())
+  const settled = () => performance.now() - opened.current > 600
+  const close = () => { if (settled() && !busy) onClose() }
+  const erase = async () => {
+    if (!settled() || busy) return
+    setBusy(true)
+    if (await wipe()) { void clearPin(); location.hash = '' } else setBusy(false)
+  }
+  const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}`
+  return (
+    <Sheet title="Tout effacer ?" onClose={close}>
+      <div className="flex items-start gap-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-alert/12 text-alert"><TriangleAlert size={26} aria-hidden="true" /></span>
+        <div className="min-w-0">
+          <p>Tu vas perdre, sur cet appareil :</p>
+          <ul className="mt-1.5 list-disc pl-5 font-semibold">
+            <li>{count(txs.length, 'opération')}</li>
+            <li>{count(categories.filter((c) => c.type === 'expense').length, 'budget')}</li>
+            {goals.length > 0 && <li>{count(goals.length, 'envie')}</li>}
+          </ul>
+        </div>
+      </div>
+      <p className="mt-4 text-soft">{linked ? 'Tes autres appareils reliés gardent leurs données. Si celui-ci est le seul relié, il te faudra une sauvegarde pour tout retrouver.' : 'Sans sauvegarde, tu ne pourras pas revenir en arrière.'}</p>
+      <button type="button" className="btn btn-quiet mt-4 w-full" onClick={async () => setSaved(await onBackup() ? 'oui' : 'echec')}><Download size={18} />Sauvegarder d’abord</button>
+      <p role="status" className={`mt-2 text-center text-sm font-medium ${saved === 'echec' ? 'text-alert' : 'text-soft'}`}>{saved === 'oui' ? 'Sauvegarde créée.' : saved === 'echec' ? 'Aucune sauvegarde n’a été créée.' : ''}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" data-autofocus="" className="btn btn-main flex-1" onClick={close}>Annuler</button>
+        <button type="button" disabled={busy} className="btn flex-1 bg-alert whitespace-nowrap text-page" onClick={erase}>Oui, tout effacer</button>
+      </div>
+    </Sheet>
+  )
+}
+
 export function Settings() {
   const s = useStore()
   const { enabled } = useLock()
@@ -51,6 +90,7 @@ export function Settings() {
   // Relu après chaque liaison : rejoindre met de côté ce qui était ici.
   const [copies, setCopies] = useState<PreviousCopy[]>([])
   useEffect(() => { if (syncAvailable) void previousCopies().then(setCopies).catch(() => {}) }, [linked])
+  const [wiping, setWiping] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [photoError, setPhotoError] = useState(false)
@@ -71,11 +111,12 @@ export function Settings() {
         setMsg({ ok: true, text: `${idFromFile(saved)} est enregistrée dans Documents, Epingle, Sauvegardes.` })
         refresh()
       } else {
-        if (!(await exportFile(file, content, 'application/json'))) return
+        if (!(await exportFile(file, content, 'application/json'))) return false
         setMsg({ ok: true, text: `Sauvegarde ${id} créée.` })
       }
       noteBackup()
-    } catch { setMsg({ ok: false, text: 'La sauvegarde n’a pas pu être enregistrée. Vérifie l’espace disponible et l’accès au dossier Documents.' }) }
+      return true
+    } catch { setMsg({ ok: false, text: 'La sauvegarde n’a pas pu être enregistrée. Vérifie l’espace disponible et l’accès au dossier Documents.' }); return false }
   }
 
   const restore = (data: Omit<Data, 'ready'>) => {
@@ -246,7 +287,8 @@ export function Settings() {
       <section className="mt-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 rounded-[1.75rem] border-2 border-alert/40 p-5 sm:p-6">
         <div className="min-w-0"><h2 className="text-xl font-bold">Repartir de zéro</h2>
         <p className="mt-1 text-soft">{linked ? 'Efface tout de cet appareil et le délie. Tes autres appareils reliés ne changent pas : l’un d’eux pourra te donner un code pour tout retrouver. Si c’est le seul relié, fais d’abord une sauvegarde.' : 'Efface tout de cet appareil : opérations, budgets et envies. Sans sauvegarde, tu ne pourras pas revenir en arrière.'}</p></div>
-        <div className="max-sm:-ml-5"><DangerButton onConfirm={async () => { if (await wipe()) { void clearPin(); location.hash = '' } }}>Tout effacer</DangerButton></div>
+        <div className="max-sm:-ml-5"><button type="button" className="btn btn-danger" onClick={() => setWiping(true)}>Tout effacer</button></div>
+        {wiping && <WipeSheet linked={linked} onBackup={backup} onClose={() => setWiping(false)} />}
       </section>
     </div>
   )
