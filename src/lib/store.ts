@@ -19,6 +19,10 @@ export const STARTERS = [
   { ...cat('sante', 'Santé', 'sante', 'citron'), share: 0.04 },
   { ...cat('shopping', 'Shopping', 'shopping', 'rose'), share: 0.05 },
   { ...cat('abos', 'Abonnements', 'abos', 'ciel'), share: 0.03 },
+  { ...cat('epargne', 'Épargne', 'epargne', 'citron'), share: 0.1 },
+  { ...cat('eglise', 'Église', 'eglise', 'lilas'), share: 0.03 },
+  { ...cat('enfants', 'Enfants', 'enfants', 'orange'), share: 0.05 },
+  { ...cat('telephone', 'Téléphone', 'telephone', 'pistache'), share: 0.02 },
 ]
 const FALLBACK = [cat('autre', 'Divers', 'autre', 'citron'), cat('salaire', 'Salaire', 'salaire', 'pistache', 0, 'income'), cat('autres-revenus', 'Autres revenus', 'cadeau', 'orange', 0, 'income')]
 
@@ -211,7 +215,7 @@ function demo(): Omit<Data, 'ready'> {
   const dep = (back: number, amount: number) => ({ id: uid(), amount, date: `${addMonths(now, -back)}-01` })
   return {
     name: '', currency: 'EUR', theme: 'auto', txs,
-    categories: [...STARTERS.map(({ share: _, ...c }) => ({ ...c, budget: budgets[c.id] * 100 })), ...FALLBACK],
+    categories: [...STARTERS.filter((c) => c.id in budgets).map(({ share: _, ...c }) => ({ ...c, budget: budgets[c.id] * 100 })), ...FALLBACK],
     recurring: [r('income', 235000, 'salaire', 'Salaire', 1), r('expense', 74500, 'maison', 'Loyer', 3), r('expense', 1399, 'abos', 'Films en streaming', 8), r('expense', 1999, 'abos', 'Forfait mobile', 28)],
     goals: [
       { id: uid(), name: 'Dix jours à Lisbonne', target: 140000, scene: 'voyage', tint: 'ciel', deadline: `${addMonths(now, 6)}-01`, deposits: [dep(4, 20000), dep(2, 25000), dep(1, 25000), dep(0, 15000)] },

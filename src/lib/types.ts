@@ -1,8 +1,10 @@
 export type Scene =
   | 'courses' | 'maison' | 'transport' | 'resto' | 'loisirs' | 'sante'
   | 'shopping' | 'abos' | 'voyage' | 'cadeau' | 'etudes' | 'autre' | 'salaire'
+  | 'epargne' | 'eglise' | 'mosquee' | 'don' | 'enfants' | 'animaux' | 'sport' | 'telephone' | 'energie' | 'eau'
+  | 'beaute' | 'vetements' | 'voiture' | 'carburant' | 'banque' | 'mariage' | 'urgence' | 'cafe' | 'travaux' | 'musique'
 
-export type Tint = 'rose' | 'citron' | 'pistache' | 'ciel' | 'lilas' | 'orange'
+export type Tint = 'rose' | 'citron' | 'pistache' | 'ciel' | 'lilas' | 'orange' | 'violet' | 'rouge' | 'marine' | 'sable'
 
 export type TxType = 'expense' | 'income'
 

@@ -154,15 +154,24 @@ export function DangerButton({ children, onConfirm }: { children: string; onConf
 }
 
 export function LookPicker({ scene, tint, onScene, onTint }: { scene: Scene; tint: Tint; onScene: (s: Scene) => void; onTint: (t: Tint) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  // L'image choisie reste visible, sans faire défiler la feuille elle-même.
+  useEffect(() => {
+    const list = box.current, on = list?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (list && on) list.scrollTo({ left: on.offsetLeft - (list.clientWidth - on.offsetWidth) / 2, top: on.offsetTop - (list.clientHeight - on.offsetHeight) / 2 })
+  }, [scene])
   return (
     <div className="space-y-3">
-      <div role="group" aria-label="Illustration" className="-mx-6 flex gap-2.5 overflow-x-auto px-6 py-1.5 sm:mx-0 sm:grid sm:grid-cols-7 sm:overflow-visible sm:px-0">
+      <div ref={box} role="group" aria-label="Illustration" className="relative -mx-6 grid grid-flow-col grid-rows-2 justify-start gap-x-2.5 gap-y-2 overflow-x-auto px-6 py-1.5 sm:mx-0 sm:max-h-72 sm:grid-flow-row sm:grid-cols-6 sm:grid-rows-none sm:justify-normal sm:overflow-y-auto sm:px-1.5">
         {(Object.keys(SCENES) as Scene[]).map((s) => (
-          <button key={s} type="button" aria-label={SCENES[s]} aria-pressed={s === scene} onClick={() => onScene(s)}
-            className={`relative h-20 w-16 shrink-0 overflow-hidden sm:w-full rounded-xl ${s === scene ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`}><Art scene={s} tint={tint} /></button>
+          <button key={s} type="button" aria-pressed={s === scene} onClick={() => onScene(s)}
+            className="w-17 text-center sm:w-full">
+            <span className={`relative block h-20 overflow-hidden rounded-xl ${s === scene ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`}><Art scene={s} tint={tint} /></span>
+            <span className={`mt-1.5 block text-xs ${s === scene ? 'font-semibold' : 'text-soft'}`}>{SCENES[s]}</span>
+          </button>
         ))}
       </div>
-      <div role="group" aria-label="Couleur" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Couleur" className="grid w-max grid-cols-5 gap-2">
         {(Object.keys(TINTS) as Tint[]).map((t) => (
           <button key={t} type="button" aria-label={TINTS[t].label} aria-pressed={t === tint} onClick={() => onTint(t)}
             className={`size-11 rounded-full ${t === tint ? 'ring-3 ring-ink ring-offset-2 ring-offset-raised' : ''}`} style={{ background: TINTS[t].bg }} />

@@ -131,6 +131,197 @@ const DRAW: Record<Scene, (c: P) => ReactElement> = {
       <circle cx="100" cy="218" r="11" fill={bg} />
     </>
   ),
+  epargne: ({ a, d, bg }) => (
+    <>
+      <circle cx="104" cy="50" r="27" fill={W} /><circle cx="104" cy="50" r="15" fill={a} />
+      <path d="M66 190h24v34H66ZM122 190h24v34h-24Z" fill={d} />
+      <path d="M172 134c18 2 20-18 8-20" stroke={d} strokeWidth="6" fill="none" strokeLinecap="round" />
+      <path d="M52 100 48 72c16 0 28 8 34 20Z" fill={d} />
+      <ellipse cx="106" cy="148" rx="70" ry="56" fill={a} />
+      <rect x="22" y="132" width="34" height="38" rx="12" fill={d} /><g fill={bg}><circle cx="33" cy="146" r="3.5" /><circle cx="33" cy="157" r="3.5" /></g>
+      <path d="M84 104h42" stroke={d} strokeWidth="8" strokeLinecap="round" /><circle cx="68" cy="130" r="6" fill={d} />
+      <path d="M104 172c16 12 36 8 46-6" stroke={bg} strokeWidth="5" fill="none" strokeLinecap="round" />
+    </>
+  ),
+  eglise: ({ a, d, bg }) => (
+    <>
+      <circle cx="156" cy="66" r="32" fill={W} />
+      <path d="M96 156 148 118l52 38v84H96Z" fill={a} /><path d="m90 160 58-46 60 46-8 10-52-40-50 40Z" fill={d} />
+      <path d="M36 118h68v122H36Z" fill={W} /><path d="M70 54 112 122H28Z" fill={d} />
+      <path d="M70 18v40M57 31h26" stroke={d} strokeWidth="7" strokeLinecap="round" />
+      <circle cx="70" cy="142" r="12" fill={a} />
+      <path d="M52 240v-46a18 18 0 0 1 36 0v46Z" fill={d} />
+      <path d="M122 206v-20a10 10 0 0 1 20 0v20ZM158 206v-20a10 10 0 0 1 20 0v20Z" fill={bg} />
+    </>
+  ),
+  mosquee: ({ a, d, bg }) => (
+    <>
+      <path d="M150 34a30 30 0 1 0 22 48 24 24 0 1 1-22-48Z" fill={W} />
+      <path d="M18 96h26v144H18Z" fill={W} /><path d="M12 92h38v10H12ZM31 40c14 16 16 30 13 52H18c-3-22-1-36 13-52Z" fill={d} />
+      <path d="M118 78c10 20 54 34 54 74H64c0-40 44-54 54-74Z" fill={a} /><path d="M118 80V62" stroke={d} strokeWidth="6" strokeLinecap="round" />
+      <rect x="56" y="150" width="144" height="90" fill={d} />
+      <path d="M98 240v-40c0-14 12-18 20-28 8 10 20 14 20 28v40Z" fill={bg} />
+      <path d="M68 206v-16c0-7 5-9 9-14 4 5 9 7 9 14v16ZM152 206v-16c0-7 5-9 9-14 4 5 9 7 9 14v16Z" fill={a} />
+    </>
+  ),
+  don: ({ a, d, bg }) => (
+    <>
+      <circle cx="102" cy="88" r="62" fill={W} />
+      <path d="M102 134C56 102 52 76 64 62c12-13 30-10 38 7 8-17 26-20 38-7 12 14 8 40-38 72Z" fill={a} />
+      <path d="M0 176c30-22 52-20 74-6h38a13 13 0 0 1 0 26H86l40-2 42-26c14-8 26 6 15 18l-46 40c-6 5-12 6-20 6H0Z" fill={d} />
+      <path d="M78 196h34" stroke={bg} strokeWidth="5" strokeLinecap="round" />
+    </>
+  ),
+  enfants: ({ a, d, bg }) => (
+    <>
+      <circle cx="58" cy="54" r="24" fill={d} /><circle cx="142" cy="54" r="24" fill={d} /><circle cx="58" cy="54" r="11" fill={bg} /><circle cx="142" cy="54" r="11" fill={bg} />
+      <path d="M36 240c-6-62 22-92 64-92s70 30 64 92Z" fill={d} /><ellipse cx="100" cy="212" rx="36" ry="40" fill={bg} />
+      <circle cx="100" cy="98" r="58" fill={a} /><ellipse cx="100" cy="118" rx="28" ry="22" fill={W} />
+      <path d="M90 108h20l-10 11Z" fill={d} /><path d="M100 119v6M88 126c6 6 18 6 24 0" stroke={d} strokeWidth="4" fill="none" strokeLinecap="round" />
+      <circle cx="76" cy="88" r="6.5" fill={d} /><circle cx="124" cy="88" r="6.5" fill={d} />
+      <path d="m100 164-26-14v28ZM100 164l26-14v28Z" fill={W} /><circle cx="100" cy="164" r="7" fill={a} />
+    </>
+  ),
+  animaux: ({ a, d, bg }) => (
+    <>
+      <circle cx="154" cy="62" r="34" fill={W} />
+      <path d="M144 224c44 2 50-44 30-62" stroke={d} strokeWidth="15" fill="none" strokeLinecap="round" />
+      <path d="M44 240c-8-66 12-104 52-104s62 42 54 104Z" fill={d} />
+      <path d="M44 62 72 80h40l28-18c8 28 6 50-2 66-10 18-28 26-46 26s-36-8-46-26c-8-16-10-38-2-66Z" fill={a} />
+      <circle cx="74" cy="108" r="6.5" fill={d} /><circle cx="110" cy="108" r="6.5" fill={d} /><path d="M85 122h14l-7 8Z" fill={d} />
+      <path d="M58 124 32 120M58 132l-24 6M126 124l26-4M126 132l24 6" stroke={W} strokeWidth="4" strokeLinecap="round" />
+      <path d="M78 168h32l-16 40Z" fill={bg} />
+    </>
+  ),
+  sport: ({ a, d, bg }) => (
+    <>
+      <path d="M0 196h200v44H0Z" fill={d} />
+      <circle cx="82" cy="126" r="66" fill={W} />
+      <path d="m82 102 24 18-9 28H67l-9-28Z" fill={d} />
+      <path d="M82 102V62M106 120l38-14M97 148l24 34M67 148l-24 34M58 120l-38-14" stroke={d} strokeWidth="5" />
+      <path d="m64 63 18 14 18-14c-12-4-24-4-36 0ZM147 112l-13 14 9 26c6-12 7-28 4-40ZM17 112l13 14-9 26c-6-12-7-28-4-40Z" fill={d} />
+      <path d="M150 30h34v28a17 17 0 0 1-34 0Z" fill={a} /><path d="M150 36h-10c0 14 4 20 12 22M184 36h10c0 14-4 20-12 22M167 74v16M154 92h26" stroke={a} strokeWidth="6" fill="none" strokeLinecap="round" />
+      <path d="M20 218h52M100 218h80" stroke={bg} strokeWidth="5" strokeLinecap="round" />
+    </>
+  ),
+  telephone: ({ a, d, bg }) => (
+    <>
+      <circle cx="48" cy="170" r="38" fill={a} />
+      <rect x="50" y="34" width="96" height="180" rx="18" fill={d} /><rect x="59" y="52" width="78" height="138" rx="6" fill={W} /><circle cx="98" cy="202" r="6" fill={bg} />
+      <path d="M70 72h40a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H88l-12 11v-11h-6a8 8 0 0 1-8-8V80a8 8 0 0 1 8-8Z" fill={a} />
+      <path d="M88 128h38a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8v11l-12-11H88a8 8 0 0 1-8-8v-14a8 8 0 0 1 8-8Z" fill={d} />
+      <path d="M158 62c14 16 14 38 0 54M174 46c24 26 24 60 0 86" stroke={a} strokeWidth="8" fill="none" strokeLinecap="round" />
+    </>
+  ),
+  energie: ({ a, d, bg }) => (
+    <>
+      <path d="M100 8v18M30 38l13 13M170 38l-13 13M6 106h18M176 106h18" stroke={W} strokeWidth="8" strokeLinecap="round" />
+      <path d="M100 40a62 62 0 0 0-36 112c8 7 12 16 12 26h48c0-10 4-19 12-26a62 62 0 0 0-36-112Z" fill={a} />
+      <path d="M112 66 74 116h22l-8 38 40-52h-24Z" fill={W} />
+      <path d="M74 184h52v14H74ZM78 204h44v12H78Z" fill={d} /><path d="M86 220h28c-2 9-7 13-14 13s-12-4-14-13Z" fill={d} />
+      <circle cx="60" cy="92" r="6" fill={bg} />
+    </>
+  ),
+  eau: ({ a, d, bg }) => (
+    <>
+      <circle cx="150" cy="140" r="38" fill={W} />
+      <path d="M0 62h66V44h34v18c36 0 56 18 56 52h-34c0-14-8-20-22-20H0Z" fill={d} /><path d="M52 24h62" stroke={d} strokeWidth="14" strokeLinecap="round" /><path d="M83 26v24" stroke={d} strokeWidth="10" />
+      <path d="M139 124c18 24 25 34 25 46a25 25 0 0 1-50 0c0-12 7-22 25-46Z" fill={a} /><path d="M128 172a12 12 0 0 0 11 11" stroke={bg} strokeWidth="5" fill="none" strokeLinecap="round" />
+      <path d="M0 206c24-14 44-14 66 0s46 14 68 0 44-14 66 0v34H0Z" fill={a} /><path d="M20 226c14-8 26-8 40 0" stroke={bg} strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d="M44 120c11 15 15 21 15 28a15 15 0 0 1-30 0c0-7 4-13 15-28Z" fill={W} />
+    </>
+  ),
+  beaute: ({ a, d, bg }) => (
+    <>
+      <circle cx="76" cy="84" r="62" fill={d} /><circle cx="76" cy="84" r="49" fill={W} /><path d="M66 144h20v96H66Z" fill={d} />
+      <path d="M48 92c4-22 16-34 34-38" stroke={bg} strokeWidth="7" fill="none" strokeLinecap="round" />
+      <path d="M132 156h40v84h-40Z" fill={d} /><path d="M137 128h30v30h-30Z" fill={W} /><path d="M140 128V92l24-14v50Z" fill={a} />
+      <path d="M20 240c-6-26 4-44 22-52 14 18 14 38 2 52Z" fill={a} />
+      <path d="m168 26 6 14 14 6-14 6-6 14-6-14-14-6 14-6Z" fill={a} />
+    </>
+  ),
+  vetements: ({ a, d, bg }) => (
+    <>
+      <circle cx="152" cy="54" r="32" fill={W} />
+      <path d="M100 66V52c0-8 12-8 12-18a12 12 0 0 0-24 0" stroke={d} strokeWidth="6" fill="none" strokeLinecap="round" /><path d="m36 98 64-34 64 34" stroke={d} strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M72 84c10 18 46 18 56 0l32 12 32 44-28 20-14-16v96H50v-96l-14 16-28-20 32-44Z" fill={a} />
+      <path d="M50 172h100v18H50ZM50 204h100v18H50Z" fill={d} /><path d="M72 84c10 18 46 18 56 0" stroke={bg} strokeWidth="6" fill="none" />
+    </>
+  ),
+  voiture: ({ a, d, bg }) => (
+    <>
+      <circle cx="148" cy="62" r="34" fill={W} />
+      <path d="M0 158c30-40 60-46 92-22s70 14 108-20v124H0Z" fill={a} opacity=".55" /><path d="M0 196h200v44H0Z" fill={d} />
+      <path d="M50 130 70 94c3-6 8-8 14-8h42c6 0 11 2 15 7l28 37Z" fill={d} /><path d="M66 128 80 102h20v26ZM108 102h18l20 26h-38Z" fill={W} />
+      <path d="M14 144a16 16 0 0 1 16-16h134c14 0 24 10 24 24v30H14Z" fill={a} /><path d="M176 144h12v14h-12Z" fill={W} /><path d="M14 146h12v12H14Z" fill={d} />
+      <g fill={d}><circle cx="54" cy="184" r="21" /><circle cx="148" cy="184" r="21" /></g><g fill={bg}><circle cx="54" cy="184" r="9" /><circle cx="148" cy="184" r="9" /></g>
+      <path d="M22 222h36M82 222h36M142 222h36" stroke={bg} strokeWidth="5" strokeLinecap="round" />
+    </>
+  ),
+  carburant: ({ a, d, bg }) => (
+    <>
+      <circle cx="156" cy="60" r="32" fill={W} />
+      <path d="M36 50a14 14 0 0 1 14-14h62a14 14 0 0 1 14 14v176H36Z" fill={a} /><path d="M24 218h114v22H24Z" fill={d} /><rect x="50" y="54" width="62" height="44" rx="5" fill={W} />
+      <path d="M126 130h12c10 0 14 6 14 14v44a14 14 0 0 0 28 0V108l-26-26" stroke={d} strokeWidth="9" fill="none" strokeLinecap="round" strokeLinejoin="round" /><path d="M164 100h24v28h-14a10 10 0 0 1-10-10Z" fill={d} />
+      <path d="M81 120c18 24 25 34 25 46a25 25 0 0 1-50 0c0-12 7-22 25-46Z" fill={d} /><path d="M70 168a12 12 0 0 0 11 11" stroke={bg} strokeWidth="5" fill="none" strokeLinecap="round" />
+      <path d="M62 84h38" stroke={a} strokeWidth="6" strokeLinecap="round" />
+    </>
+  ),
+  banque: ({ a, d, bg }) => (
+    <>
+      <circle cx="100" cy="66" r="54" fill={W} />
+      <path d="M100 42 186 96H14Z" fill={d} /><circle cx="100" cy="78" r="11" fill={bg} />
+      <path d="M22 96h156v18H22Z" fill={a} /><path d="M32 114h22v72H32ZM89 114h22v72H89ZM146 114h22v72h-22Z" fill={W} />
+      <path d="M58 114h27v72H58ZM115 114h27v72h-27Z" fill={a} /><path d="M20 186h160v18H20ZM6 204h188v36H6Z" fill={d} />
+      <path d="M24 222h152" stroke={bg} strokeWidth="5" strokeLinecap="round" />
+    </>
+  ),
+  mariage: ({ a, d, bg }) => (
+    <>
+      <circle cx="100" cy="132" r="78" fill={W} />
+      <circle cx="74" cy="152" r="42" fill="none" stroke={a} strokeWidth="15" /><circle cx="128" cy="152" r="42" fill="none" stroke={d} strokeWidth="15" />
+      <path d="M84.9 111.4A42 42 0 0 1 112.1 134.3" stroke={a} strokeWidth="15" fill="none" />
+      <path d="M52 72h44l14 18-36 32-36-32Z" fill={d} /><path d="M60 90h28l-14 24Z" fill={bg} />
+      <path d="M158 62c-22-15-24-28-18-35 6-6 14-5 18 4 4-9 12-10 18-4 6 7 4 20-18 35Z" fill={a} />
+      <g fill={a}><circle cx="24" cy="44" r="7" /><circle cx="110" cy="28" r="6" /><circle cx="180" cy="214" r="8" /></g>
+    </>
+  ),
+  urgence: ({ a, d, bg }) => (
+    <>
+      <path d="M100 110v90a18 18 0 0 0 36 0" stroke={d} strokeWidth="9" fill="none" strokeLinecap="round" />
+      <path d="M12 126a88 88 0 0 1 176 0c-14-14-30-14-44 0-14-14-30-14-44 0-14-14-30-14-44 0-14-14-30-14-44 0Z" fill={a} />
+      <path d="M100 38c-30 20-44 50-44 88 14-14 30-14 44 0 14-14 30-14 44 0 0-38-14-68-44-88Z" fill={d} /><path d="M100 38V22" stroke={d} strokeWidth="8" strokeLinecap="round" />
+      <g stroke={W} strokeWidth="7" strokeLinecap="round"><path d="M34 158l-8 22M62 176l-8 22M160 158l-8 22M36 206l-6 16M176 196l-8 22" /></g>
+      <path d="M36 98c6-14 14-24 24-32" stroke={bg} strokeWidth="6" fill="none" strokeLinecap="round" />
+    </>
+  ),
+  cafe: ({ a, d, bg }) => (
+    <>
+      <circle cx="92" cy="92" r="64" fill={W} />
+      <path d="M72 92c-12-16 12-24 0-44M104 92c-12-16 12-24 0-44" stroke={a} strokeWidth="8" fill="none" strokeLinecap="round" />
+      <path d="M148 130h10a22 22 0 0 1 0 44h-18" stroke={d} strokeWidth="12" fill="none" />
+      <path d="M30 110h122v42c0 34-24 54-61 54s-61-20-61-54Z" fill={d} /><path d="M30 132h122v14H30Z" fill={a} />
+      <path d="M10 208h164c-6 14-18 20-34 20H44c-16 0-28-6-34-20Z" fill={a} />
+      <path d="M56 162c2 14 10 22 22 26" stroke={bg} strokeWidth="6" fill="none" strokeLinecap="round" />
+    </>
+  ),
+  travaux: ({ a, d, bg }) => (
+    <>
+      <circle cx="54" cy="66" r="36" fill={W} />
+      <path d="M0 172h200v68H0Z" fill={a} /><path d="M0 194h200M60 172v22M140 172v22M100 194v24M30 194v24M170 194v24M0 218h200" stroke={bg} strokeWidth="5" />
+      <g transform="rotate(38 104 110)"><path d="M95 74h20v122a10 10 0 0 1-20 0Z" fill={a} /><path d="M62 40h66c16 0 26 8 32 22h-24l-8 16H62Z" fill={d} /><path d="M95 150h20v46a10 10 0 0 1-20 0Z" fill={W} /></g>
+      <path d="M160 172v-34M150 136h20" stroke={d} strokeWidth="7" strokeLinecap="round" />
+    </>
+  ),
+  musique: ({ a, d, bg }) => (
+    <>
+      <circle cx="84" cy="128" r="74" fill={d} /><circle cx="84" cy="128" r="56" fill="none" stroke={a} strokeWidth="3" /><circle cx="84" cy="128" r="43" fill="none" stroke={a} strokeWidth="3" />
+      <circle cx="84" cy="128" r="26" fill={a} /><circle cx="84" cy="128" r="7" fill={bg} />
+      <path d="M134 170V56l46-14v112" stroke={W} strokeWidth="9" fill="none" strokeLinejoin="round" /><path d="M134 56l46-14v20l-46 14Z" fill={W} />
+      <ellipse cx="120" cy="172" rx="19" ry="14" fill={W} /><ellipse cx="166" cy="156" rx="19" ry="14" fill={W} />
+      <circle cx="30" cy="36" r="8" fill={a} /><circle cx="100" cy="30" r="6" fill={a} />
+    </>
+  ),
 }
 
 export function Art({ scene, tint, photo }: { scene: Scene; tint: Tint; photo?: string }) {

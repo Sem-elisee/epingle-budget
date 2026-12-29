@@ -7,6 +7,7 @@ import { shrinkPhoto } from '../lib/files'
 import { useStore } from '../lib/store'
 import { withUndo } from '../lib/toast'
 import type { Category, Goal, Recurring, Tx, TxType } from '../lib/types'
+import { sceneFor } from '../lib/tints'
 import { Art, LevelArt } from './Art'
 import { DangerButton, Field, Gauge, LookPicker, Segmented, Sheet } from './ui'
 
@@ -180,7 +181,9 @@ function CategoryForm({ category, close }: Nav & { category?: Category }) {
   const { currency, saveCategory, removeCategory } = useStore()
   const [name, setName] = useState(category?.name ?? '')
   const [budget, setBudget] = useState(toInput(category?.budget ?? 0))
-  const [scene, setScene] = useState(category?.scene ?? 'autre')
+  const [chosen, setScene] = useState(category?.scene)
+  // Nouveau budget : l'image suit le nom tant que la personne n'en a pas choisi une.
+  const scene = chosen ?? sceneFor(name) ?? 'autre'
   const [tint, setTint] = useState(category?.tint ?? 'lilas')
   const [tried, setTried] = useState(false)
   const cents = budget.trim() ? parseMoney(budget, currency) : 0
@@ -195,7 +198,7 @@ function CategoryForm({ category, close }: Nav & { category?: Category }) {
     <Sheet title={category ? 'Modifier le budget' : 'Nouveau budget'} onClose={close} dirty={name !== (category?.name ?? '') || budget !== toInput(category?.budget ?? 0) || (!!category && (scene !== category.scene || tint !== category.tint))} art={<Art scene={scene} tint={tint} />}>
       <form onSubmit={submit} noValidate className="space-y-5">
         <Field label="Nom" error={tried && !name.trim() ? 'Donne un nom à ce budget.' : undefined}>
-          <input className="field" data-autofocus={category ? undefined : ''} maxLength={40} placeholder="Animaux, jardin, sport…" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="field" data-autofocus={category ? undefined : ''} maxLength={40} placeholder="Épargne, église, sport…" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={`Plafond par mois (${currency})`} hint="Laisse vide pour suivre sans plafond." error={tried && cents === null ? 'Saisis un nombre, par exemple 150.' : undefined}>
           <input className="field tnum" inputMode="decimal" autoComplete="off" value={budget} onChange={(e) => setBudget(e.target.value)} />
@@ -249,7 +252,8 @@ function GoalForm({ goal, close }: Nav & { goal?: Goal }) {
   const [name, setName] = useState(goal?.name ?? '')
   const [target, setTarget] = useState(toInput(goal?.target ?? 0))
   const [deadline, setDeadline] = useState(goal?.deadline ?? '')
-  const [scene, setScene] = useState(goal?.scene ?? 'voyage')
+  const [chosen, setScene] = useState(goal?.scene)
+  const scene = chosen ?? sceneFor(name) ?? 'voyage'
   const [tint, setTint] = useState(goal?.tint ?? 'ciel')
   const [photo, setPhoto] = useState(goal?.photo)
   const [photoError, setPhotoError] = useState(false)
