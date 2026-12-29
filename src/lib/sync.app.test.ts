@@ -245,3 +245,63 @@ it('données qui ne passeraient pas la relecture : rien n’est envoyé, et la c
   A.get().saveTx(tx('y', { date: '0026-1-1' })); await A.syncNow()
   expect([A.state().reason, await onlineIds(A)]).toEqual(['invalid', []])
 })
+
+// ---- Même code d'accès
+
+const theirCode = async (t: Tab) => (await online(t)).seen.code as string | undefined
+async function phoneCode(t: Tab, code: string) {
+  const link = disk.get('epingle-lien') as Link, { data, seen } = await online(t), { version } = rows.get(link.id)!
+  rows.set(link.id, { version: version + 1, data: await t.vault.seal(link, version + 1, { data, seen: { ...seen, code } }) })
+}
+
+it('code d’accès : part, revient changé, puis disparaît partout', async () => {
+  const t = await linked(), lock = await import('./lock')
+  await lock.loadLock()
+  await lock.setPin('1234'); await sleep(900)
+  const first = await theirCode(t)
+  expect(first).toMatch(/^1\./)
+  expect(first).not.toContain('1234')
+  await t.syncNow()
+  const { version } = rows.get(disk.get('epingle-lien').id)!
+  await t.syncNow()
+  expect(rows.get(disk.get('epingle-lien').id)!.version).toBe(version) // rien de neuf : rien n'est renvoyé
+  // L'autre appareil choisit un nouveau code (ici, la même empreinte sous un autre sel ne s'ouvre plus avec 1234).
+  await phoneCode(t, first!.replace(/^1\.(.)/, (_, c) => `2.${c === '0' ? '1' : '0'}`).replace(/.$/, (c) => (c === '0' ? '1' : '0')))
+  lock.lockNow()
+  await t.syncNow()
+  expect(lock.useLock.getState()).toMatchObject({ enabled: true, status: 'locked', other: true })
+  expect(await lock.checkPin('1234')).toBe(false)
+  await phoneCode(t, '3.off')
+  await t.syncNow()
+  expect(lock.useLock.getState()).toMatchObject({ enabled: false, status: 'open' })
+  expect(t.ids()).toEqual(['vieux'])
+})
+it('code d’accès : déjà là quand la copie en ligne est créée', async () => {
+  disk.set('epingle', saved())
+  const t = await tab(), lock = await import('./lock')
+  await lock.loadLock(); await lock.setPin('1234')
+  page.dialog = true // la fenêtre du code de liaison reste ouverte
+  await t.createVault()
+  expect(await theirCode(t)).toMatch(/^1\./)
+})
+it('code d’accès : délier puis effacer ici ne le retire pas aux autres', async () => {
+  const t = await linked(), lock = await import('./lock')
+  await lock.loadLock(); await lock.setPin('1234'); await sleep(900)
+  const link = disk.get('epingle-lien') as Link, before = await theirCode(t)
+  await t.unlink(); await lock.clearPin(); await sleep(700)
+  const row = rows.get(link.id)!
+  expect((await t.vault.open(link, row.version, row.data)).seen.code).toBe(before)
+  expect(disk.get('epingle-code')).toBeUndefined()
+})
+it('code d’accès : relier un appareil le lui donne', async () => {
+  const t = await linked(), lock = await import('./lock')
+  await lock.loadLock(); await lock.setPin('1234'); await sleep(900)
+  const { code } = await t.newCode()
+  await t.unlink(); await lock.clearPin()
+  const { join } = await t.findVault(code)
+  await join(); await sleep(400)
+  expect(lock.useLock.getState()).toMatchObject({ enabled: true, status: 'open', other: true })
+  expect(await lock.checkPin('0000')).toBe(false)
+  expect(await lock.checkPin('1234')).toBe(true)
+  expect(lock.useLock.getState().other).toBe(false)
+})

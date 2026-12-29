@@ -1,9 +1,10 @@
 import { del, get, set } from 'idb-keyval'
 import { create } from 'zustand'
 import { SYNC_KEY, SYNC_URL } from '../sync-config'
-import { syncOnce, type Link, type Ports } from './engine'
+import { CODE, syncOnce, type Link, type Ports } from './engine'
 import { isValid, pickShared, same, tidy, type Shared } from './merge'
 import { applying, commitShared, db, save, useDisk, useStore } from './store'
+import { detachCode, shareCode, useLock } from './lock'
 import { hideToast } from './toast'
 import type { Tx } from './types'
 import { cancelBox, checkCode, giveCode, takeCode, type Slot } from './pairing'
@@ -71,6 +72,7 @@ const load = async () => { const l = await readLink(); return l && 'link' in l ?
 
 const ports: Ports = {
   remote, seal, open, local, mark, load, now: Date.now,
+  code: (shared) => { const mine = halt; return stored(shareCode(shared, () => mine === halt && !mine.signal.aborted)) },
   canApply: () => manual || !document.querySelector('dialog[open]'),
   commit: async (link, next) => {
     const result = await stored(commitShared(LINK, link, (now?: Link) => now?.link === link.link, next))
@@ -187,6 +189,12 @@ export function startSync() {
       if (['toobig', 'invalid'].includes(useSync.getState().reason!)) notBefore = 0
       if (document.visibilityState === 'visible' && notBefore <= performance.now() + 300_001) later(2000)
     })
+    // Code d'accès créé, changé ou retiré ici : les autres appareils le suivent.
+    useLock.subscribe((now, before) => {
+      if (now.changes === before.changes || !useSync.getState().linked) return
+      dirty = true
+      if (notBefore <= performance.now() + 300_001) later(500)
+    })
     // La place est revenue sur l'appareil : on repart sans attendre.
     useDisk.subscribe((now, before) => {
       if (before.saveFailed && !now.saveFailed && useSync.getState().linked) { notBefore = 0; later(500) }
@@ -218,6 +226,7 @@ async function dropDraft(l: Link | Draft | undefined) {
 async function attach(secret: Uint8Array<ArrayBuffer>, version: number, base: Shared, seen: Record<string, string>, next?: Shared) {
   const link: Link = { ...(await deriveKeys(secret)), secret, link: mark(), device: await device(), version, base, seen }
   const before = next && (await stored(previousCopies()))
+  await stored(detachCode())
   for (let turn = 0; ; turn++) {
     const now = before && local()
     const result = await stored(commitShared(LINK, link, () => true, next, now ? [[COPIES, keepCopy(now, before)]] : []))
@@ -258,7 +267,9 @@ export async function createVault(): Promise<void> {
         return attach(secret, found.version, data, seen)
       }
       if (found.etat === 'efface') { secret = newSecret(); continue }
-      const seen = { [me]: mark() }
+      // Le code d'accès part tout de suite : l'autre appareil peut être relié avant la prochaine synchronisation.
+      const code = await stored(shareCode(undefined, () => true))
+      const seen = { ...(code && { [CODE]: code }), [me]: mark() }
       try {
         const written = await remote.write(keys.id, 0, await seal(keys, 1, { data: base, seen }))
         if (written.etat === 'ok') return attach(secret, written.version, base, seen)
@@ -341,6 +352,7 @@ export async function unlink(): Promise<void> {
   clearTimeout(timer)
   const before = await readLink()
   await del(LINK, db)
+  await detachCode().catch(() => {})
   halt = new AbortController()
   localStorage.removeItem(LAST)
   dirty = false

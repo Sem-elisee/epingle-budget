@@ -177,7 +177,7 @@ export function Settings() {
         </div>
       </Block>
       <Block title="Code d’accès" icon={Lock} tint="lilas" state={<><span aria-hidden="true" className={`mr-1.5 inline-block size-2.5 rounded-full ${enabled ? 'bg-in' : 'border-2 border-soft'}`} />{enabled ? 'Activé' : 'Désactivé'}</>}>
-        <p className="mb-4 text-soft">{enabled ? 'Ton code est demandé à l’ouverture, après une minute en arrière-plan ou cinq minutes sans activité.' : 'Quatre chiffres demandés à l’ouverture, pour que personne ne lise tes comptes à ta place.'}</p>
+        <p className="mb-4 text-soft">{enabled ? 'Ton code est demandé à l’ouverture, après une minute en arrière-plan ou cinq minutes sans activité.' : 'Quatre chiffres demandés à l’ouverture, pour que personne ne lise tes comptes à ta place.'}{linked && ' C’est le même sur tous tes appareils reliés.'}</p>
         <div className="flex flex-wrap gap-2">
           {enabled ? (
             <>

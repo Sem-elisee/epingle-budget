@@ -8,6 +8,11 @@ export interface Sent { mark: string; data: Shared; at: number }
 const LIFE = 3_600_000
 /** Chaque envoi en attente garde une copie des données : pas plus de quatre. */
 const MOST = 4
+/**
+ * Place du code d'accès partagé, à côté des marques d'appareils (des identifiants, jamais ce mot).
+ * Une version plus ancienne de l'app recopie `seen` telle quelle : elle ne peut pas l'effacer.
+ */
+export const CODE = 'code'
 
 /** Enregistré sur l'appareil relié, toujours en même temps que les données. */
 export interface Link extends Keys {
@@ -38,6 +43,8 @@ export interface Ports {
   /** Enregistre d'un bloc la liaison et les données (`next` les remplace). 'retry' : un autre onglet a écrit entre-temps. */
   commit: (link: Link, next?: Shared) => Promise<'ok' | 'retry' | 'gone'>
   mark: () => string
+  /** Met d'accord le code d'accès d'ici et celui des autres appareils ; rend celui à partager. */
+  code?: (shared: string | undefined) => Promise<string | undefined>
   /** Heure de l'appareil, si le service ne donne pas la sienne. */
   now: () => number
 }
@@ -66,12 +73,15 @@ export async function syncOnce(p: Ports): Promise<Outcome> {
     const arrived = news && link.pending?.find((x) => x.mark === remote.seen[link.device])
     const base = arrived ? arrived.data : link.base
 
+    const shared = remote.seen[CODE]
+    const code = (await p.code?.(shared)) ?? shared
+
     // D'ici à commit(), aucune attente : l'écran ne peut pas changer entre la lecture et l'enregistrement.
     const local = p.local()
     if (!local) return 'gone'
     const merged = merge(base, local, remote.data)
     const change = !same(merged, local)
-    const send = !same(merged, remote.data)
+    const send = !same(merged, remote.data) || code !== shared
     if ((change || send) && !isValid(merged)) throw new SyncError('invalid')
     if (change && !p.canApply()) return 'later'
 
@@ -90,7 +100,7 @@ export async function syncOnce(p: Ports): Promise<Outcome> {
     if (!send) return 'done'
 
     const { mark, data } = sent
-    const seen = { ...next.seen, [link.device]: mark }
+    const seen = { ...next.seen, ...(code && { [CODE]: code }), [link.device]: mark }
     // Refus certain : cet envoi n'arrivera jamais. Un envoi précédent du même contenu, lui, a pu passer.
     const refused = async () => { if (!known) await p.commit({ ...next, pending: waiting }) }
     let written: Awaited<ReturnType<Remote['write']>>

@@ -198,7 +198,7 @@ export function JoinSheet({ onClose }: { onClose: () => void }) {
         </dl>
         <p className="mt-4">
           {here && here.last > online.last && <strong className="text-alert">Cet appareil a des opérations plus récentes. </strong>}
-          {here ? 'Tout ce qui est sur cet appareil sera remplacé par ce qui est en ligne. Tu pourras retrouver l’ancienne version dans Réglages, « Sauvegarde ».' : 'Elles vont s’installer ici. Ensuite, tes appareils avanceront ensemble.'}
+          {here ? 'Tout ce qui est sur cet appareil sera remplacé par ce qui est en ligne. Tu pourras retrouver l’ancienne version dans Réglages, « Sauvegarde ».' : 'Elles vont s’installer ici. Ensuite, tes appareils avanceront ensemble.'}{' '}Le code d’accès à 4 chiffres devient aussi le même partout.
         </p>
         {error && <Problem>{error}</Problem>}
         <div className="sheet-actions mt-3 flex flex-wrap gap-2">

@@ -1,6 +1,6 @@
 import { Delete } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { checkPin, clearPin, setPin, unlock, waiting } from '../lib/lock'
+import { checkPin, clearPin, setPin, unlock, useLock, waiting } from '../lib/lock'
 import { useSync } from '../lib/sync'
 import { wipe } from './Sync'
 import { DangerButton, Sheet } from './ui'
@@ -69,6 +69,7 @@ export function LockScreen() {
     const t = setTimeout(() => void waiting().then(setLeft), Math.min(1000, left))
     return () => clearTimeout(t)
   }, [left])
+  const other = useLock((x) => x.other)
   const s = Math.ceil(left / 1000)
   return (
     <main className="panels-lock mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
@@ -80,6 +81,7 @@ export function LockScreen() {
           setLeft(await waiting())
           return 'Ce n’est pas le bon code.'
         }} />
+      {other && <p className="mt-4 text-center text-sm text-soft">C’est maintenant le même code que sur tes autres appareils.</p>}
       <button className="btn mt-4 text-sm text-soft" aria-expanded={forgot} onClick={() => setForgot(!forgot)}>Code oublié ?</button>
       {forgot && (
         <div className="rounded-2xl bg-field p-4 text-center text-sm">
@@ -96,6 +98,7 @@ export function PinSheet({ mode, onClose }: { mode: 'create' | 'change' | 'remov
   const [step, setStep] = useState<'current' | 'new' | 'again'>(mode === 'create' ? 'new' : 'current')
   const [first, setFirst] = useState('')
   const [note, setNote] = useState('')
+  const linked = useSync((x) => x.linked && x.status !== 'stopped')
   return (
     <Sheet title={mode === 'create' ? 'Créer un code' : mode === 'change' ? 'Changer le code' : 'Retirer le code'} onClose={onClose}>
       <Pad key={step + note} label={step === 'current' ? 'Ton code actuel' : step === 'new' ? note || 'Choisis 4 chiffres' : 'Saisis-les encore une fois'}
@@ -111,7 +114,7 @@ export function PinSheet({ mode, onClose }: { mode: 'create' | 'change' | 'remov
           else if (pin !== first) { setNote('Les deux codes diffèrent. Choisis 4 chiffres.'); setStep('new') }
           else { await setPin(pin); onClose() }
         }} />
-      <p className="mt-5 text-sm text-soft">Retiens bien ce code : il ne peut pas être retrouvé. Il protège l’app sur cet appareil seulement.</p>
+      <p className="mt-5 text-sm text-soft">{mode === 'remove' ? (linked ? 'Il sera retiré de tous tes appareils reliés.' : 'L’app s’ouvrira sans rien demander.') : `Retiens bien ce code : il ne peut pas être retrouvé. ${linked ? 'Il sera le même sur tous tes appareils reliés.' : 'Il protège l’app sur cet appareil seulement.'}`}</p>
     </Sheet>
   )
 }
