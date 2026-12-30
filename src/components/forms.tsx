@@ -129,11 +129,11 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
         {usual.length > 0 && !amount && (
           <div>
             <p className="panels-first mb-1.5 text-sm font-semibold">Comme d’habitude</p>
-            <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+            <div className="flex flex-wrap gap-2">
               {usual.map((t) => (
-                <button key={t.id} type="button" className="min-h-11 shrink-0 rounded-full bg-field px-4 text-sm font-medium"
+                <button key={t.id} type="button" className="flex min-h-11 max-w-full items-center gap-1 rounded-full bg-field px-4 text-sm font-medium"
                   onClick={() => { setAmount(toInput(t.amount)); setCat(t.categoryId); setNote(t.note) }}>
-                  {t.note} <span className={`tnum ${t.type === 'income' ? 'text-gain' : 'text-loss'}`}>{money(t.amount, currency)}</span>
+                  <span className="truncate">{t.note}</span> <span className={`tnum shrink-0 ${t.type === 'income' ? 'text-gain' : 'text-loss'}`}>{money(t.amount, currency)}</span>
                 </button>
               ))}
             </div>

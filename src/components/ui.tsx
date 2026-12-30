@@ -96,7 +96,7 @@ const showError = (el: HTMLElement | null) => { if (el && el === (el.closest('fo
 
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       <span className="mb-1.5 block text-sm font-semibold">{label}</span>
       {children}
       {error ? <span key={error} ref={showError} role="alert" className="mt-1.5 block scroll-mt-24 scroll-mb-28 text-sm font-medium text-alert">{error}</span>
@@ -165,7 +165,7 @@ export function LookPicker({ scene, tint, onScene, onTint }: { scene: Scene; tin
   }, [scene])
   return (
     <div className="space-y-3">
-      <div ref={box} role="group" aria-label="Illustration" className="relative -mx-6 grid grid-flow-col grid-rows-2 justify-start gap-x-2.5 gap-y-2 overflow-x-auto px-6 py-1.5 sm:mx-0 sm:max-h-72 sm:grid-flow-row sm:grid-cols-6 sm:grid-rows-none sm:justify-normal sm:overflow-y-auto sm:px-1.5">
+      <div ref={box} role="group" aria-label="Illustration" className="relative -mx-6 grid grid-flow-col grid-rows-2 justify-start gap-x-2.5 gap-y-2 touch-pan-x touch-pan-y overflow-x-auto overscroll-x-contain px-6 py-1.5 sm:mx-0 sm:max-h-72 sm:grid-flow-row sm:grid-cols-6 sm:grid-rows-none sm:justify-normal sm:overflow-y-auto sm:px-1.5">
         {(Object.keys(SCENES) as Scene[]).map((s) => (
           <button key={s} type="button" aria-pressed={s === scene} onClick={() => onScene(s)}
             className="w-17 text-center sm:w-full">

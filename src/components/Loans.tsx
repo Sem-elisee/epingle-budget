@@ -145,7 +145,7 @@ export function LoanView({ id, open, close }: Nav & { id: string }) {
         : facts.map((f) => <p key={String(f)} className={`mt-3 ${late && String(f).startsWith('La date') ? 'font-medium text-alert' : ''}`}>{f}</p>)}
       {!l.done && left > 0 && (
         <form noValidate className="mt-5 space-y-3" onSubmit={add}>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label={`${owe ? 'Je rembourse' : 'On me rembourse'} (${currency})`} hint={`${m(left)} au maximum.`} error={error || undefined}>
               <input className="field tnum" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => { setAmount(e.target.value); setError(''); setSure(false) }} />
             </Field>
