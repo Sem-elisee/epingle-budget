@@ -35,6 +35,7 @@ export async function wipe() {
   try { if (syncAvailable) await unlink() } catch { say('Impossible d’effacer pour l’instant. Réessaie.'); return false }
   useStore.getState().reset()
   allowErase(false)
+  allowErase(false, 'budgets')
   return true
 }
 

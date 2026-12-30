@@ -1,12 +1,16 @@
 import { create } from 'zustand'
 
-const KEY = 'epingle-suppression'
-const read = () => { try { return localStorage.getItem(KEY) === '1' } catch { return false } }
+const KEYS = { allowed: 'epingle-suppression', budgets: 'epingle-suppression-budgets' }
+type What = keyof typeof KEYS
+const read = (what: What) => { try { return localStorage.getItem(KEYS[what]) === '1' } catch { return false } }
 
-/** Mode suppression des remboursements, propre à cet appareil. Coupé par défaut : un remboursement noté reste noté. */
-export const useErase = create<{ allowed: boolean }>()(() => ({ allowed: read() }))
+/**
+ * Suppressions sensibles, propres à cet appareil et coupées par défaut.
+ * `allowed` : un remboursement noté peut être supprimé. `budgets` : un budget qui a encore de l'argent peut l'être sans transfert.
+ */
+export const useErase = create<Record<What, boolean>>()(() => ({ allowed: read('allowed'), budgets: read('budgets') }))
 
-export function allowErase(allowed: boolean) {
-  try { if (allowed) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY) } catch { /* vaut jusqu'à la fermeture */ }
-  useErase.setState({ allowed })
+export function allowErase(on: boolean, what: What = 'allowed') {
+  try { if (on) localStorage.setItem(KEYS[what], '1'); else localStorage.removeItem(KEYS[what]) } catch { /* vaut jusqu'à la fermeture */ }
+  useErase.setState({ [what]: on })
 }

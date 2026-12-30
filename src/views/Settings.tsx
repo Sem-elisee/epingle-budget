@@ -1,4 +1,4 @@
-import { Archive, CalendarSync, Camera, ChevronDown, Download, FileSpreadsheet, FolderOpen, HandCoins, History, Keyboard, Lock, Link2, MonitorSmartphone, Palette, Repeat, TriangleAlert, Upload, UserRound, type LucideIcon } from 'lucide-react'
+import { Archive, CalendarSync, Camera, ChevronDown, Download, FileSpreadsheet, FolderOpen, HandCoins, History, Keyboard, Lock, Link2, MonitorSmartphone, Palette, Repeat, Trash2, TriangleAlert, Upload, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AvatarSheet, pickImage, type Picked } from '../components/AvatarSheet'
 import { PinSheet } from '../components/Pin'
@@ -85,7 +85,7 @@ function WipeSheet({ linked, onBackup, onClose }: { linked: boolean; onBackup: (
 export function Settings() {
   const s = useStore()
   const { enabled } = useLock()
-  const erasable = useErase((x) => x.allowed)
+  const { allowed: erasable, budgets: budgetsErasable } = useErase()
   const linked = useSync((x) => x.linked && x.status !== 'stopped')
   const [pin, setPinMode] = useState<'create' | 'change' | 'remove' | null>(null)
   const [pending, setPending] = useState<{ id: string; data: Omit<Data, 'ready'> } | null>(null)
@@ -190,6 +190,10 @@ export function Settings() {
       <Block title="Remboursements" icon={HandCoins} tint="orange" state={erasable ? 'Mode suppression activé' : 'Suppression bloquée'}>
         <p className="mb-4 text-soft">{erasable ? 'Tu peux supprimer un remboursement de crédit déjà noté. Pense à bloquer de nouveau une fois la correction faite.' : 'Un remboursement noté, par toi ou par quelqu’un qui te rembourse, ne peut plus être supprimé.'}{linked && ' Ce choix vaut seulement pour cet appareil.'}</p>
         <Segmented label="Suppression des remboursements" value={erasable ? 'oui' : 'non'} options={[['non', 'Bloquer'], ['oui', 'Autoriser']]} onChange={(v) => allowErase(v === 'oui')} />
+      </Block>
+      <Block title="Suppression d’un budget" icon={Trash2} tint="ciel" state={budgetsErasable ? 'Possible sans transfert' : 'Transfert obligatoire'}>
+        <p className="mb-4 text-soft">{budgetsErasable ? 'Un budget qui contient encore de l’argent peut être supprimé sans transfert. Cet argent reste dans ton mois.' : 'Un budget qui contient encore de l’argent ne peut pas être supprimé : tu dois d’abord choisir où va cet argent.'}{linked && ' Ce choix vaut seulement pour cet appareil.'}</p>
+        <Segmented label="Suppression d’un budget qui contient de l’argent" value={budgetsErasable ? 'oui' : 'non'} options={[['non', 'Bloquer'], ['oui', 'Autoriser']]} onChange={(v) => allowErase(v === 'oui', 'budgets')} />
       </Block>
       <Block title="Code d’accès" icon={Lock} tint="lilas" state={<><span aria-hidden="true" className={`mr-1.5 inline-block size-2.5 rounded-full ${enabled ? 'bg-in' : 'border-2 border-soft'}`} />{enabled ? 'Activé' : 'Désactivé'}</>}>
         <p className="mb-4 text-soft">{enabled ? 'Ton code est demandé à l’ouverture, après une minute en arrière-plan ou cinq minutes sans activité.' : 'Quatre chiffres demandés à l’ouverture, pour que personne ne lise tes comptes à ta place.'}{linked && ' C’est le même sur tous tes appareils reliés.'}</p>

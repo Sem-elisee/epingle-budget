@@ -2,6 +2,7 @@ import { CalendarCheck, Check, ImagePlus, Pencil, Pin, Plus, Trash2 } from 'luci
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { balance, habits, leftIn, received, room, saved, spentByCategory, uid, type Share } from '../lib/budget'
 import { addMonths, dayInMonth, dayLabel, daysAgo, monthLabel, monthOf, today, validDate } from '../lib/dates'
+import { useErase } from '../lib/erase'
 import { money, parseMoney, toInput } from '../lib/format'
 import { shrinkPhoto } from '../lib/files'
 import { useStore } from '../lib/store'
@@ -384,6 +385,8 @@ function RemoveSheet({ what, id, close }: Nav & { what: 'category' | 'goal'; id:
   const [typed, setTyped] = useState<Record<string, string>>({})
   const [tried, setTried] = useState(false)
   const openedAt = useRef(performance.now())
+  // Réglage « Suppression d’un budget ». Une envie se vide toujours avant.
+  const direct = useErase((s) => s.budgets) && what === 'category'
   const month = monthOf(today())
   const it = (what === 'goal' ? goals : categories).find((x) => x.id === id)
   if (!it) return null
@@ -431,7 +434,7 @@ function RemoveSheet({ what, id, close }: Nav & { what: 'category' | 'goal'; id:
   }
   return (
     <Sheet title={`Supprimer ${it.name} ?`} onClose={close}>
-      <p>Il y a encore <strong className="tnum whitespace-nowrap">{m(amount)}</strong> {what === 'goal' ? 'de côté dans cette envie' : 'dans ce budget'}. Choisis où va tout cet argent avant de supprimer.</p>
+      <p>Il y a encore <strong className="tnum whitespace-nowrap">{m(amount)}</strong> {what === 'goal' ? 'de côté dans cette envie' : 'dans ce budget'}. {direct ? 'Choisis où va cet argent, ou supprime sans transférer : il restera dans ton mois.' : 'Choisis où va tout cet argent avant de supprimer.'}</p>
       <div className="mt-4 space-y-2">
         {wishes.length > 0 && <p className="text-sm font-semibold">Vers une envie</p>}
         {wishes.map((p) => { const g = p.x as Goal; return row(p, <LevelArt level={saved(g) / g.target} scene={g.scene} tint={g.tint} photo={g.photo} />, p.free ? `Peut recevoir ${m(p.free)}` : 'Complète : ne peut rien recevoir') })}
@@ -462,6 +465,7 @@ function RemoveSheet({ what, id, close }: Nav & { what: 'category' | 'goal'; id:
           }}>{chosen.some((p) => p.kind !== 'month') ? 'Transférer et supprimer' : 'Supprimer'}</button>
           <button type="button" data-autofocus className="btn btn-quiet" onClick={close}>Annuler</button>
         </div>
+        {direct && <div className="mt-1 flex justify-center"><DangerButton onConfirm={() => { withUndo(() => removeInto(what, id, []), `${it.name} : supprimé. ${m(amount)} dans ton mois.`); close() }}>Supprimer sans transférer</DangerButton></div>}
       </div>
     </Sheet>
   )
