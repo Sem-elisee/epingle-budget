@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, Check, ChevronLast, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { Bell, CalendarClock, Check, ChevronLast, ChevronLeft, ChevronRight, Plus, TriangleAlert } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { LevelArt, MonthArt } from '../components/Art'
 import type { SheetState } from '../components/forms'
@@ -114,47 +114,40 @@ function Hint({ many }: { many: boolean }) {
 const ofMonth = (month: string) => (/^[aeiouy]/.test(monthName(month)) ? 'd’' : 'de ') + monthName(month)
 const badge = 'tnum absolute top-3 left-3 rounded-full bg-white px-3 py-1 text-sm font-bold'
 
-/** Le compte du mois : ce qu'on avait, moins ce qui est parti, donne ce qui reste. Mêmes termes que summary().left. */
-function MonthAccount({ month, s }: { month: string; s: ReturnType<typeof summary> }) {
+/** Le lien entre les mois : ce qui restait, plus les revenus, donne ce qu'on a ; ce qui reste passe au mois suivant. */
+function MonthFlow({ month, s }: { month: string; s: ReturnType<typeof summary> }) {
   const { currency, carry } = useStore()
   const m = (n: number) => money(n, currency)
+  const income = s.income + s.expected
+  if (carry === false || (!s.carry && !s.left && !s.fix)) return null
   const [before, next] = [addMonths(month, -1), addMonths(month, 1)]
-  const had: [string, number][] = [['Revenus ' + ofMonth(month), s.income + s.expected]]
-  if (s.carry) had.unshift([`${s.carry > 0 ? 'Reste' : 'Dépassement'} ${ofMonth(before)}`, s.carry])
-  if (s.fix) had.push(['Correction', s.fix])
-  const gone: [string, number][] = [['Dépensé', -s.spent], ...(s.current ? [['À payer ce mois-ci', -s.bills] as [string, number]] : []), ['Mis de côté', -s.putAside]]
-  if (s.loans) gone.push(['Crédits', s.loans])
-  if (![...had, ...gone].some(([, v]) => v)) return null
-  const line = ([l, v]: [string, number]) => (
-    <div key={l}><dt>{l}</dt><dd className={l === 'Mis de côté' ? '' : tone(v)}>{v ? money(v, currency, { sign: true }) : m(0)}</dd></div>
-  )
+  const sum = s.carry + s.fix + income
+  const signed = (v: number) => (v ? money(v, currency, { sign: true }) : m(0))
+  const line = (l: string, v: number) => <div><dt>{l}</dt><dd className={tone(v)}>{signed(v)}</dd></div>
+  const terms = 2 + Number(s.carry !== 0) + Number(s.fix !== 0)
   const left = <strong className={`whitespace-nowrap ${tone(s.left)}`}>{m(Math.abs(s.left))}</strong>
   return (
-    <section aria-label="Le compte du mois" className="board-count tnum mt-5">
-      <div>
-        <h2>Ce que tu avais</h2>
-        <dl>
-          {had.map(line)}
-          {had.length > 1 && <div className="board-sum"><dt>Total pour {monthName(month)}</dt><dd>{m(had.reduce((n, [, v]) => n + v, 0))}</dd></div>}
+    <section aria-label="D’un mois à l’autre" className="board-flow tnum mt-5">
+      {(s.carry !== 0 || s.fix !== 0) && (
+        <dl style={{ '--n': Math.max(...[s.carry, income, s.fix, sum].map((v) => signed(v).length)), '--cols': terms } as CSSProperties}>
+          {s.carry !== 0 && line(`${s.carry > 0 ? 'Reste' : 'Dépassement'} ${ofMonth(before)}`, s.carry)}
+          {line(`Revenus ${ofMonth(month)}`, income)}
+          {s.fix !== 0 && line('Correction', s.fix)}
+          <div className="board-total"><dt>Total pour {monthName(month)}</dt><dd>{m(sum)}</dd></div>
         </dl>
-      </div>
-      <div>
-        {/* Un prêt rendu ou une envie vidée font rentrer de l'argent ici. */}
-        <h2>{gone.some(([, v]) => v > 0) ? 'Ce qui a bougé' : 'Ce qui est parti'}</h2>
-        <dl>{gone.map(line)}</dl>
-      </div>
-      <p className="board-left"><span>{s.left < 0 ? 'Dépassement' : s.current ? 'Il te reste' : 'Il restait'}</span> <strong>{m(Math.abs(s.left))}</strong></p>
-      <div className="board-count-end">
-        <p className="text-sm text-balance sm:text-base">
-          {carry !== false && s.left !== 0 && (s.current
-            ? s.left > 0 ? <>Si tu ne dépenses plus rien, {left} s’ajouteront à tes revenus {ofMonth(next)}.</> : <>Ton dépassement de {left} sera retiré de tes revenus {ofMonth(next)}.</>
-            : s.left > 0 ? <>Il restait {left}, ajoutés à {monthName(next)}.</> : <>Le dépassement de {left} a été retiré de {monthName(next)}.</>)}
-          {!s.current && s.spent > 0 && <> Dépense par jour : <strong className="whitespace-nowrap">{m(Math.round(s.spent / daysInMonth(month)))}</strong>.</>}
-        </p>
-        {carry !== false && <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+      )}
+      <div className="board-flow-end">
+        {s.left !== 0 && (
+          <p className="max-w-xl text-sm text-balance sm:text-base">
+            {s.current
+              ? s.left > 0 ? <>Si tu ne dépenses plus rien, {left} s’ajouteront à tes revenus {ofMonth(next)}.</> : <>Ton dépassement de {left} sera retiré de tes revenus {ofMonth(next)}.</>
+              : s.left > 0 ? <>Il restait {left}, ajoutés à {monthName(next)}.</> : <>Le dépassement de {left} a été retiré de {monthName(next)}.</>}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           {s.current && <CorrectButton />}
           <button className="min-h-11 text-sm font-semibold underline underline-offset-4" onClick={showRecap}>Voir mois par mois</button>
-        </div>}
+        </div>
       </div>
     </section>
   )
@@ -263,6 +256,9 @@ function Reminder({ onOpen }: { onOpen: () => void }) {
   )
 }
 
+/** Aplats de la barre du mois, repris par la pastille de chaque chiffre. */
+const LOOKS: Record<string, string> = { 'Dépensé': 'bg-out', 'À payer ce mois-ci': 'board-hatch', 'Mis de côté': 'bg-[#ffc533]' }
+
 const FILTERS = [['all', 'Tout'], ['budget', 'Budgets'], ['goal', 'Envies']] as const
 
 export function Board({ month, setMonth, open }: { month: string; setMonth: (m: string) => void; open: (s: SheetState) => void }) {
@@ -330,6 +326,14 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
   const funds = income + Math.max(0, s.carry) + Math.max(0, s.loans) + Math.max(0, s.fix)
   const level = funds > 0 && s.left > 0 ? Math.min(1, s.left / funds) : 0
   const amount = m(s.current ? Math.abs(s.left) : s.left)
+  const facts: [string, number, string][] = [
+    ['Revenus', income, tone(income)], ['Dépensé', s.spent, tone(-s.spent)],
+    s.current ? ['À payer ce mois-ci', s.bills, tone(-s.bills)] : ['Dépense par jour', Math.round(s.spent / daysInMonth(month)), tone(-s.spent)],
+    ['Mis de côté', s.putAside, ''],
+    ...(s.loans ? [['Crédits', s.loans, tone(s.loans)] as [string, number, string]] : []),
+  ]
+  const used: [number, string][] = [[s.spent, LOOKS['Dépensé']], [s.current ? s.bills : 0, LOOKS['À payer ce mois-ci']], [s.putAside, LOOKS['Mis de côté']]]
+  const whole = Math.max(1, funds, used.reduce((n, [v]) => n + Math.max(0, v), 0))
   const firstIncome = data.categories.find((c) => c.type === 'income')?.id
   // Une phrase sous le montant, quand elle apprend quelque chose.
   const note = s.current
@@ -389,11 +393,11 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
             <ul className="grid gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
               {(allWatch ? watch : watch.slice(0, 3)).map(({ c, left }) => (
                 <li key={c.id}>
-                  <button className="paper flex w-full items-center gap-3 rounded-2xl p-1.5 pr-3 text-left" onClick={() => open({ kind: 'envelope', id: c.id, month })}>
-                    <span className="relative size-11 shrink-0 overflow-hidden rounded-xl"><LevelArt level={left / c.budget} scene={c.scene} tint={c.tint} /></span>
+                  <button className={`board-watch ${left < 0 ? 'board-over' : 'board-low'}`} onClick={() => open({ kind: 'envelope', id: c.id, month })}>
+                    <span className="relative size-11 shrink-0 overflow-hidden rounded-xl"><LevelArt level={1} scene={c.scene} tint={c.tint} /></span>
                     <span className="min-w-0 flex-1 leading-snug"><span className="block truncate font-semibold">{c.name}</span>
-                      <span className="tnum block text-sm text-soft">{left < 0 ? <>{strong(`Dépassé de ${m(-left)}`, true)}</> : <>Plus que {strong(m(left))} sur {m(c.budget)}</>}</span></span>
-                    <ChevronRight size={18} className="shrink-0 text-soft" />
+                      <span className="tnum block text-sm">{left < 0 ? <strong className="font-semibold">Dépassé de {m(-left)}</strong> : <>Plus que <strong className="font-semibold">{m(left)}</strong> sur {m(c.budget)}</>}</span></span>
+                    <TriangleAlert size={22} strokeWidth={2.4} aria-hidden="true" className="shrink-0" />
                   </button>
                 </li>
               ))}
@@ -401,7 +405,14 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
             {watch.length > 3 && !allWatch && <button className="btn -ml-4 text-sm underline underline-offset-4" onClick={() => setAllWatch(true)}>{watch.length > 4 ? `Voir les ${watch.length - 3} autres` : 'Voir l’autre'}</button>}
           </section>
         )}
-        <MonthAccount month={month} s={s} />
+        {/* La barre part pleine et se vide : dépensé, à payer, mis de côté ; le vide à droite est ce qui reste. */}
+        {used.some(([v]) => v > 0) && <div aria-hidden="true" className="board-bar mt-5">
+          {used.map(([v, look]) => v > 0 && <span key={look} className={look} style={{ width: `${(v / whole) * 100}%` }} />)}
+        </div>}
+        {facts.some(([, v]) => v !== 0) && <dl className="board-facts mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 px-1 sm:mt-6 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none sm:gap-x-5" style={{ '--n': Math.max(...facts.map(([, v]) => m(v).length)), '--cols': facts.length } as CSSProperties}>
+          {facts.map(([k, v, color]) => <div key={k} className="min-w-0"><dt className="text-sm text-soft max-[359px]:text-xs">{LOOKS[k] && v > 0 && <span aria-hidden="true" className={`board-dot ${LOOKS[k]}`} />}{k}</dt><dd className={`tnum font-display leading-tight font-bold whitespace-nowrap ${color}`}>{m(v)}</dd></div>)}
+        </dl>}
+        <MonthFlow month={month} s={s} />
       </header>
       {dueOpen && due.length > 0 && <DueSheet month={month} onClose={() => setDueOpen(false)} />}
       <Hint many={data.txs.length > 20} />

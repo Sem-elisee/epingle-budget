@@ -63,27 +63,46 @@
 .board-pin:focus-visible { outline: none; }
 .board-pin:focus-visible .board-pin-frame { outline: 3px solid var(--brand); outline-offset: 3px; }
 
-/* Papier bordé : crédits, conseils, budgets à surveiller. */
+/* Papier bordé : crédits, conseils. */
 .paper { border: 2px solid var(--line); background: var(--raised); }
 @media (hover: hover) { button.paper { transition: border-color .15s; } button.paper:hover { border-color: var(--ink); } }
 
 
+/* À surveiller : rouge plein si le budget est dépassé, or s'il est presque vide. Les mêmes dans les deux thèmes. */
+.board-watch { display: flex; width: 100%; align-items: center; gap: .75rem; padding: .5rem .875rem .5rem .5rem; border-radius: 1rem; text-align: left; }
+.board-over { background: #b3201b; color: #fff; }
+.board-low { background: #ffc533; color: var(--paper-ink); }
+@media (hover: hover) { .board-watch:hover { outline: 2px solid var(--ink); outline-offset: 2px; } }
+
 [data-theme='dark'] .board-due h2 { background: #264a80; }
-/* Le compte du mois : deux colonnes dès que la place le permet, puis ce qui reste. */
-.board-count { border-radius: 1.75rem; background: var(--field); padding: 1.125rem 1rem 1rem; }
-.board-count h2 { margin-bottom: .25rem; font-size: 1.125rem; font-weight: 700; }
-.board-count > div + div { margin-top: 1.125rem; }
-.board-count dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; padding-block: .3rem; }
-.board-count dd { margin-left: auto; font-weight: 700; white-space: nowrap; }
-.board-count .board-sum { margin-top: .25rem; padding-top: .5rem; border-top: 2px solid var(--ink); font-weight: 700; }
-.board-left { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 1rem; margin-top: 1.125rem; padding: .7rem 1rem; border-radius: 1.1rem; background: #17315c; color: #fff; font-weight: 600; }
-.board-left strong { margin-left: auto; font: 800 1.5rem/1.25 var(--font-display); color: #ffc533; white-space: nowrap; }
-[data-theme='dark'] .board-left { background: var(--page); }
-.board-count-end { display: grid; gap: .5rem; margin-top: .875rem; }
-@media (min-width: 768px) {
-  .board-count { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem clamp(1.5rem, 4vw, 3rem); padding: 1.5rem; }
-  .board-count > * { margin-top: 0 !important; }
-  .board-left, .board-count-end { grid-column: 1 / -1; }
-  .board-count-end { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2rem; }
+
+/* Barre du mois et pastilles des chiffres. */
+.board-facts { container-type: inline-size; }
+.board-facts dd { font-size: min(1.25rem, calc((50cqw - .5rem) / var(--n) / .56)); }
+@media (min-width: 640px) { .board-facts dd { font-size: min(1.5rem, calc((100cqw / var(--cols, 4) - 1.1rem) / var(--n) / .56)); } }
+.board-bar { display: flex; gap: 3px; height: 1rem; overflow: hidden; border-radius: 999px; background: var(--field); }
+.board-bar span { min-width: 4px; transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.board-hatch { background: repeating-linear-gradient(-45deg, var(--out) 0 4px, transparent 4px 8px); }
+.board-dot { display: inline-block; width: .7rem; height: .7rem; margin-right: .4rem; border-radius: .2rem; }
+
+/* D'un mois à l'autre : une vraie addition, posée en colonne sur téléphone, en ligne sur grand écran. */
+.board-flow { container-type: inline-size; overflow: hidden; border-radius: 1.75rem; background: #fff3d1; }
+[data-theme='dark'] .board-flow { background: var(--field); }
+[data-theme='dark'] .board-total { background: var(--page) !important; }
+.board-flow dl { padding: .875rem 1rem 0; }
+.board-flow dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; padding-block: .3rem; }
+.board-flow dd { margin-left: auto; font-weight: 700; white-space: nowrap; }
+.board-flow .board-total { align-items: baseline; margin-top: .5rem; padding: .7rem 1rem; border-radius: 1.1rem; background: #17315c; color: #fff; font-weight: 700; }
+.board-total dd { font-family: var(--font-display); font-size: 1.375rem; line-height: 1.2; color: #ffc533; }
+.board-flow-end { display: grid; gap: .75rem; padding: .875rem 1rem 1rem; }
+@container (min-width: 640px) {
+  .board-flow dl { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 2.25rem; align-items: stretch; padding: 1.25rem 1.25rem 0 1.5rem; }
+  .board-flow dl > div { position: relative; display: block; padding-block: .7rem; }
+  .board-flow dl > div + div::before { content: '+' / ''; position: absolute; top: 50%; left: -2.25rem; width: 2.25rem; font: 800 1.75rem/1 var(--font-display); text-align: center; transform: translateY(-50%); color: var(--ink); }
+  .board-flow dl > .board-total::before { content: '=' / ''; }
+  .board-flow dl > .board-total { margin: 0; padding-inline: 1.1rem; }
+  .board-flow dd { margin: 0; font-family: var(--font-display); font-size: min(1.625rem, calc((100cqw / var(--cols) - 4.6rem) / var(--n) / .54)); line-height: 1.25; }
+  .board-flow-end { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2rem; padding: 1rem 1.25rem 1.25rem 1.5rem; }
+  .board-flow-end > :only-child { grid-column: 1 / -1; }
 }
 .grow-bar { transition: width .3s cubic-bezier(.2, .8, .2, 1); }
