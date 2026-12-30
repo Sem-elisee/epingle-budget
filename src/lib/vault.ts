@@ -1,4 +1,4 @@
-import { hasNew, isValid, pickShared, type Shared } from './merge'
+import { hasNew, hasShifted, isValid, pickShared, type Shared } from './merge'
 
 export type SyncErrorCode = 'offline' | 'paused' | 'notfound' | 'full' | 'toobig' | 'update' | 'corrupt' | 'server'
   /** Code faux, expiré ou déjà utilisé ; trop d'essais faux ces dix dernières minutes. */
@@ -43,9 +43,9 @@ export async function deriveBox(code: string): Promise<Keys> {
 export interface Payload { data: Shared; seen: Record<string, string> }
 
 /** À augmenter dès qu'une ancienne version de l'app ne saurait pas relire ou garder tout le contenu. */
-const FORMAT = 2
-/** 2 : crédits, ou report du mois coupé. Sans eux, on écrit au format 1, que les anciennes versions savent encore lire. */
-const formatFor = (d: Shared) => (hasNew(d) ? 2 : 1)
+const FORMAT = 3
+/** 3 : revenus comptés dans un autre mois, ou à confirmer. 2 : crédits, ou report du mois coupé. Sans eux, on écrit au format 1, que les anciennes versions savent encore lire. */
+const formatFor = (d: Shared) => (hasShifted(d) ? 3 : hasNew(d) ? 2 : 1)
 const aad = (format: number, id: string, version: number) => bytes(`epingle|${format}|${id}|${version}`)
 
 const through = async (data: BlobPart, stream: CompressionStream | DecompressionStream) =>

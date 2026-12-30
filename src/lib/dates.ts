@@ -28,6 +28,8 @@ const parse = (date: string) => {
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fr-FR', o).format(parse(date))
 
 export const monthName = (month: string) => fmt(month, { month: 'long' })
+/** « de janvier », « d’avril ». */
+export const ofMonth = (month: string) => (/^[aeiouy]/.test(monthName(month)) ? 'd’' : 'de ') + monthName(month)
 export const monthLabel = (month: string) => {
   const s = fmt(month, { month: 'long', year: 'numeric' })
   return s[0].toUpperCase() + s.slice(1)

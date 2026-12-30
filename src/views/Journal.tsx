@@ -2,10 +2,10 @@ import { ArrowDownLeft, ArrowDownWideNarrow, ArrowUpRight, ChevronDown, Chevrons
 import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Art } from '../components/Art'
 import { Band, EmptyArt } from '../components/Band'
-import { LOAN, LOAN_NAMES, loanTxs, type LoanTx } from '../lib/budget'
+import { budgetMonth, LOAN, LOAN_NAMES, loanTxs, type LoanTx } from '../lib/budget'
 import { Segmented } from '../components/ui'
 import type { SheetState } from '../components/forms'
-import { dayInMonth, dayLabel, monthLabel, monthOf, shortDate, today } from '../lib/dates'
+import { dayInMonth, dayLabel, monthLabel, monthName, monthOf, shortDate, today } from '../lib/dates'
 import { money, tone } from '../lib/format'
 import { searchTxs, useJournal } from '../lib/journal'
 import { useStore } from '../lib/store'
@@ -14,6 +14,8 @@ import { MonthNav } from './Board'
 
 /** Lignes affichées d'un coup : assez pour un mois chargé, sans ralentir la saisie. */
 const PAGE = 150
+/** Revenu reçu un autre mois que celui où il compte. */
+const shift = (t: Tx) => (budgetMonth(t) !== monthOf(t.date) ? `compte pour ${monthName(budgetMonth(t))}` : '')
 const signed = (t: Tx) => (t.type === 'income' ? t.amount : -t.amount)
 const Thumb = memo(({ scene = 'autre', tint = 'citron' }: { scene?: Scene; tint?: Tint }) => (
   <span className="relative size-11 shrink-0 overflow-hidden rounded-xl"><Art scene={scene} tint={tint} /></span>
@@ -40,7 +42,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
   // Le champ répond tout de suite, la liste suit.
   const text = useDeferredValue(query).trim()
   // La recherche porte sur tout l'historique ; sans recherche, on montre le mois choisi.
-  const found = useMemo(() => (text ? searchTxs(txs, text, (id) => cats.get(id)?.name ?? '') : txs.filter((t) => monthOf(t.date) === month)), [text, txs, cats, month])
+  const found = useMemo(() => (text ? searchTxs(txs, text, (id) => cats.get(id)?.name ?? '') : txs.filter((t) => budgetMonth(t) === month)), [text, txs, cats, month])
   const matches = useMemo(() => found.filter((t) => kind === 'all' || t.type === kind)
     .sort((a, b) => (up ? 1 : -1) * (by === 'amount' ? a.amount - b.amount : a.date.localeCompare(b.date)) || b.date.localeCompare(a.date)), [found, kind, by, up])
 
@@ -89,7 +91,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
       )}
       {/* Le clic du bouton remonte à la ligne, qui ouvre l'opération. */}
       <td><button className="flex min-h-11 w-full items-center gap-3.5 rounded-xl text-left">{art(t)}<span className="line-clamp-2 min-w-0 font-medium break-words">{t.note || cats.get(t.categoryId)?.name}</span></button></td>
-      <td className="text-soft"><span className="line-clamp-2 break-words">{cats.get(t.categoryId)?.name}</span></td>
+      <td className="text-soft"><span className="line-clamp-2 break-words">{[cats.get(t.categoryId)?.name, shift(t)].filter(Boolean).join(', ')}</span></td>
       <td className="text-right">{amount(t)}</td>
     </tr>
   )
@@ -105,7 +107,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
   const item = (t: Tx) => {
     const c = cats.get(t.categoryId)
     // Triée par montant, la liste n'a plus de titres de jour : chaque ligne porte sa date.
-    const detail = [t.note && c?.name, by === 'amount' && `${shortDate(t.date)}${year(t.date)}`].filter(Boolean)
+    const detail = [t.note && c?.name, shift(t), by === 'amount' && `${shortDate(t.date)}${year(t.date)}`].filter(Boolean)
     return (
       <li key={t.id}>
         <button className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-2xl px-2 py-1.5 text-left hover:bg-field" onClick={() => open(sheetOf(t))}>

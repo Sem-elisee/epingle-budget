@@ -1,7 +1,7 @@
 import { CalendarCheck, Check, ImagePlus, Pencil, Pin, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { balance, habits, leftIn, received, room, saved, spentByCategory, uid, type Share } from '../lib/budget'
-import { addMonths, dayInMonth, dayLabel, daysAgo, monthLabel, monthOf, today, validDate } from '../lib/dates'
+import { balance, budgetMonth, habits, leftIn, received, room, saved, spentByCategory, uid, type Share } from '../lib/budget'
+import { addMonths, dayInMonth, dayLabel, daysAgo, monthLabel, monthName, monthOf, ofMonth, today, validDate } from '../lib/dates'
 import { useErase } from '../lib/erase'
 import { money, parseMoney, toInput } from '../lib/format'
 import { shrinkPhoto } from '../lib/files'
@@ -41,7 +41,7 @@ export function Sheets({ sheet, ...nav }: Nav & { sheet: SheetState }) {
 }
 
 function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categoryId?: string; initialDate?: string }) {
-  const { txs, categories, recurring, currency, saveTx, removeTx, addRecurring } = useStore()
+  const { txs, categories, recurring, currency, saveTx, removeTx, addRecurring, saveRecurring } = useStore()
   const [type, setType] = useState<TxType>(tx?.type ?? categories.find((c) => c.id === categoryId)?.type ?? 'expense')
   const [amount, setAmount] = useState(tx ? toInput(tx.amount) : '')
   const [cat, setCat] = useState(tx?.categoryId ?? categoryId ?? '')
@@ -49,13 +49,17 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
   const [otherDay, setOtherDay] = useState(date !== today() && date !== daysAgo(1))
   const [note, setNote] = useState(tx?.note ?? '')
   const [repeat, setRepeat] = useState(false)
+  const [wait, setWait] = useState(false)
+  const [settle, setSettle] = useState(true)
+  // Mois choisi pour un revenu ; vide : celui qui convient tout seul.
+  const [forMonth, setForMonth] = useState(tx ? budgetMonth(tx) === monthOf(tx.date) ? '' : budgetMonth(tx) : '')
   const [tried, setTried] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const list = categories.filter((c) => c.type === type)
   const picked = list.some((c) => c.id === cat)
   const cents = parseMoney(amount, currency)
   const dirty = tx
-    ? amount !== toInput(tx.amount) || cat !== tx.categoryId || date !== tx.date || note !== tx.note || type !== tx.type
+    ? amount !== toInput(tx.amount) || cat !== tx.categoryId || date !== tx.date || note !== tx.note || type !== tx.type || forMonth !== (tx.month ?? '')
     : amount !== '' || note !== ''
   const usual = useMemo(() => (tx ? [] : habits(txs.filter((t) => t.type === type && (!categoryId || t.categoryId === categoryId)), daysAgo(90))), [tx, txs, type, categoryId])
   const notes = useMemo(() => [...new Set(txs.filter((t) => t.type === type && t.note).map((t) => t.note))].slice(-60), [txs, type])
@@ -70,18 +74,25 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
 
   // Aperçu : l'image du budget se délave pendant la saisie, avant même d'ajouter.
   const month = monthOf(validDate(date) ? date : today())
+  // Un revenu peut compter pour le mois d'avant ou d'après. Un salaire encore attendu propose de lui-même son mois.
+  const months = [...new Set([addMonths(month, -1), month, addMonths(month, 1), ...(tx?.month ? [tx.month] : [])])].sort()
+  const awaited = !tx && type === 'income' ? recurring.find((r) => r.wait && r.type === 'income' && r.categoryId === cat && months.includes(r.nextMonth)) : undefined
+  const target = type !== 'income' ? month : months.includes(forMonth) ? forMonth : awaited && awaited.nextMonth < month ? awaited.nextMonth : month
+  const shifted = target !== month
+  const settles = !repeat && awaited?.nextMonth === target ? awaited : undefined
+  const waits = type === 'income' && (wait || shifted)
   const chosen = picked ? list.find((c) => c.id === cat) : undefined
   const before = !chosen ? 0 : (spentByCategory(txs, month)[cat] ?? 0) - (tx?.type === 'expense' && tx.categoryId === cat && monthOf(tx.date) === month ? tx.amount : 0)
   const rest = chosen ? leftIn(chosen, before + (cents ?? 0), month) : 0
   const preview = !chosen ? (type === 'expense' ? 'Choisis un budget pour voir ce qu’il restera.' : 'Choisis d’où vient cet argent.')
-    : type === 'income' ? `S’ajoute à tes revenus de ${monthLabel(month).toLowerCase()}.`
+    : type === 'income' ? `S’ajoute à tes revenus ${ofMonth(target)}.`
     : !chosen.budget ? `Aucun plafond pour ${chosen.name}.`
     : rest < 0 ? `${chosen.name} ${cents ? 'sera' : 'est'} dépassé de ${money(-rest, currency)}.`
     : `Il ${cents ? 'restera' : 'reste'} ${money(rest, currency)} pour ${chosen.name}.`
 
   // Premier mois ajouté tout seul, une fois la première opération enregistrée.
-  const nextMonth = date > today() ? monthOf(date) : addMonths(monthOf(date), 1)
-  const day = Number(date.slice(8))
+  const nextMonth = date > today() ? target : addMonths(target, 1)
+  const day = shifted ? 31 : Number(date.slice(8))
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -93,16 +104,21 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
       if (at instanceof HTMLInputElement) at.focus()
       return
     }
-    const base = { type, amount: cents, categoryId: cat, note: note.trim() }
+    const base = { type, amount: cents, categoryId: cat, note: note.trim(), month: shifted ? target : undefined }
     withUndo(() => {
       if (repeat && !tx) {
         // La première opération garde sa date exacte, la suite part du mois suivant.
-        addRecurring({ ...base, day }, nextMonth)
+        addRecurring({ type, amount: cents, categoryId: cat, note: base.note, day, ...(waits && { wait: true as const }) }, nextMonth)
         if (date <= today()) saveTx({ ...base, id: uid(), date })
+      } else if (settles && settle) {
+        // C'est le revenu attendu : il ne doit pas être compté une deuxième fois.
+        saveTx({ ...base, id: `${settles.id}:${target}`, date, recurringId: settles.id })
+        saveRecurring({ ...settles, nextMonth: addMonths(target, 1) })
       } else saveTx({ ...tx, ...base, id: tx?.id ?? uid(), date })
     }, () => {
       const done = `${money(cents, currency)} ${tx ? 'enregistrés' : 'ajoutés'}`
       const c = categories.find((x) => x.id === cat)!
+      if (shifted) return `${done} dans ${c.name}, pour ${monthName(target)}.`
       if (type === 'income' || !c.budget || monthOf(date) !== monthOf(today())) return `${done} dans ${c.name}.`
       const left = leftIn(c, spentByCategory(useStore.getState().txs, monthOf(date))[cat] ?? 0, monthOf(date))
       return left < 0 ? `${done}. ${c.name} est dépassé de ${money(-left, currency)}.` : `${done}. Il reste ${money(left, currency)} pour ${c.name}.`
@@ -167,13 +183,28 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
             </Field>
           )}
         </div>
+        {type === 'income' && validDate(date) && (
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">Compte pour</p>
+            <Segmented label="Mois où ce revenu compte" value={target} options={months.map((x) => [x, monthName(x)])} onChange={setForMonth} />
+            <p className="text-sm text-soft">{shifted ? `Reçu en ${monthName(month)}, mais compté dans ton budget ${ofMonth(target)}.` : 'Reçu en avance ou en retard ? Choisis le mois auquel il correspond.'}</p>
+          </div>
+        )}
+        {settles && (
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" checked={settle} onChange={(e) => setSettle(e.target.checked)} className="size-5 accent-(--brand)" />
+            <span><span className="font-semibold">C’est le revenu attendu pour {monthName(target)}</span><span className="block text-sm text-soft">{settles.note || chosen?.name}, {money(settles.amount, currency)}. Décoche si c’est un autre revenu.</span></span>
+          </label>
+        )}
         {!tx && (
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} className="size-5 accent-(--brand)" />
             <span><span className="font-semibold">Répéter chaque mois</span><span className="block text-sm text-soft">Loyer, salaire, abonnement : l’opération s’ajoute seule.</span>
-              {repeat && validDate(date) && <span className="mt-1 block text-sm font-medium">Ensuite le {day === 1 ? '1er' : day} de chaque mois, à partir de {monthLabel(nextMonth).toLowerCase()}. Tu peux l’arrêter dans Réglages.</span>}</span>
+              {repeat && validDate(date) && waits && <span className="mt-1 block text-sm font-medium">Attendu chaque mois à partir {ofMonth(nextMonth)}, et ajouté quand tu dis l’avoir reçu.</span>}
+              {repeat && validDate(date) && !waits && <span className="mt-1 block text-sm font-medium">Ensuite le {day === 1 ? '1er' : day} de chaque mois, à partir de {monthLabel(nextMonth).toLowerCase()}. Tu peux l’arrêter dans Réglages.</span>}</span>
           </label>
         )}
+        {!tx && repeat && type === 'income' && !shifted && <WaitBox checked={wait} onChange={setWait} />}
         {tx?.recurringId && recurring.some((r) => r.id === tx.recurringId) && <p className="text-sm text-soft">Ajoutée par une répétition. Tu ne changes que celle-ci ; les prochaines se règlent dans Réglages.</p>}
         <div className="sheet-actions flex flex-wrap items-center gap-2">
           <button className="btn btn-main flex-1">{tx ? 'Enregistrer' : cents ? `Ajouter ${money(cents, currency)}` : 'Ajouter'}</button>
@@ -182,6 +213,15 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
         </div>
       </form>
     </Sheet>
+  )
+}
+
+function WaitBox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex min-h-11 items-center gap-3">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0 accent-(--brand)" />
+      <span><span className="font-semibold">La date change d’un mois à l’autre</span><span className="block text-sm text-soft">Rien ne s’ajoute avant que tu dises l’avoir reçu. Même payé le mois suivant, il compte pour son mois.</span></span>
+    </label>
   )
 }
 
@@ -476,23 +516,25 @@ function RecurringForm({ item, close }: { item: Recurring; close: () => void }) 
   const [note, setNote] = useState(item.note)
   const [amount, setAmount] = useState(toInput(item.amount))
   const [day, setDay] = useState(String(item.day))
+  const [wait, setWait] = useState(!!item.wait)
   const [tried, setTried] = useState(false)
   const cents = parseMoney(amount, currency)
   const dayOk = /^([1-9]|[12]\d|3[01])$/.test(day.trim())
   return (
-    <Sheet title="Modifier la répétition" onClose={close} dirty={note !== item.note || amount !== toInput(item.amount) || day !== String(item.day)}>
+    <Sheet title="Modifier la répétition" onClose={close} dirty={note !== item.note || amount !== toInput(item.amount) || day !== String(item.day) || wait !== !!item.wait}>
       <form noValidate className="space-y-5" onSubmit={(e) => {
         e.preventDefault()
         setTried(true)
         if (!cents || !dayOk) return
-        withUndo(() => saveRecurring({ ...item, note: note.trim(), amount: cents, day: Number(day) }), 'Répétition mise à jour.')
+        withUndo(() => saveRecurring({ ...item, note: note.trim(), amount: cents, day: Number(day), wait: wait || undefined }), 'Répétition mise à jour.')
         close()
       }}>
         <Field label={`Montant (${currency})`} hint="Vaut pour les prochaines fois. Les opérations déjà passées ne changent pas." error={tried && !cents ? 'Saisis un montant supérieur à zéro.' : undefined}>
           <input className="field tnum" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field label="Jour du mois" error={tried && !dayOk ? 'Entre 1 et 31.' : undefined}><input className="field tnum" inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+        <Field label={wait ? 'Jour prévu' : 'Jour du mois'} error={tried && !dayOk ? 'Entre 1 et 31.' : undefined}><input className="field tnum" inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
         <Field label="Note"><input className="field" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+        {item.type === 'income' && <WaitBox checked={wait} onChange={setWait} />}
         <div className="sheet-actions"><button className="btn btn-main w-full">Enregistrer</button></div>
       </form>
     </Sheet>
@@ -514,7 +556,7 @@ export function RecurringList() {
             <button className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditing(r)}>
             <span className="relative size-11 shrink-0 overflow-hidden rounded-xl">{c && <Art scene={c.scene} tint={c.tint} />}</span>
             <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto]">
-            <span className="min-w-0 basis-full truncate font-medium">{name}</span><span className="text-sm text-soft">Le {r.day === 1 ? '1er' : r.day} du mois</span>
+            <span className="min-w-0 basis-full truncate font-medium">{name}</span><span className="text-sm text-soft">{r.wait ? 'Quand tu le reçois' : `Le ${r.day === 1 ? '1er' : r.day} du mois`}</span>
             <span className={`tnum font-semibold whitespace-nowrap sm:col-start-2 sm:row-span-2 sm:row-start-1 ${r.type === 'income' ? 'text-gain' : 'text-loss'}`}>{money(r.type === 'income' ? r.amount : -r.amount, currency, { sign: true })}</span>
             </span>
             <Pencil size={16} className="shrink-0 text-soft" aria-label="Modifier" />

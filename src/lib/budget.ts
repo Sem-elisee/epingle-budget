@@ -6,6 +6,9 @@ export const uid = () =>
 
 const sum = <T,>(list: T[], f: (x: T) => number) => list.reduce((n, x) => n + f(x), 0)
 
+/** Mois où une opération compte : celui choisi pour un revenu reçu en avance ou en retard, sinon celui de sa date. */
+export const budgetMonth = (x: { date: string; month?: string }) => x.month ?? monthOf(x.date)
+
 /** Opération automatique d'un mois. Même identifiant sur tous les appareils : elle ne peut pas être doublée. */
 export const autoTx = (r: Recurring, month: string): Tx => ({
   id: `${r.id}:${month}`, type: r.type, amount: r.amount, categoryId: r.categoryId,
@@ -17,6 +20,7 @@ export function postRecurring(recurring: Recurring[], today: string, txs: Tx[] =
   const created: Tx[] = []
   const known = new Set(txs.map((t) => t.id))
   const next = recurring.map((r) => {
+    if (r.wait) return r
     let month = r.nextMonth
     while (dayInMonth(month, r.day) <= today) {
       const t = autoTx(r, month)
@@ -27,6 +31,15 @@ export function postRecurring(recurring: Recurring[], today: string, txs: Tx[] =
   })
   return { recurring: next, created }
 }
+
+/** Mois d'un revenu à confirmer, pas encore reçu, du plus ancien à `last` compris. */
+export function waitingMonths(r: Recurring, last: string) {
+  const list: string[] = []
+  if (r.wait) for (let m = r.nextMonth; m <= last; m = addMonths(m, 1)) list.push(m)
+  return list
+}
+/** Revenus attendus pour les mois d'avant `month`, et toujours pas reçus : chacun reste compté dans son mois. */
+const late = (recurring: Recurring[], month: string) => sum(recurring, (r) => r.amount * waitingMonths(r, addMonths(month, -1)).length)
 
 /** Récurrentes encore attendues pendant ce mois. */
 export const upcoming = (recurring: Recurring[], month: string) =>
@@ -144,8 +157,8 @@ type Money = Pick<Data, 'txs' | 'recurring' | 'goals' | 'loans' | 'fixes' | 'car
 
 /** Argent qu'on devrait vraiment avoir aujourd'hui, hors envies : tout ce qui est entré moins tout ce qui est sorti. */
 export function inHand(data: Money, today: string) {
-  const from = data.carry === false ? `${monthOf(today)}-01` : ''
-  const past = <T extends { date: string }>(list: T[] = []) => list.filter((x) => x.date <= today && x.date >= from)
+  const from = data.carry === false ? monthOf(today) : ''
+  const past = <T extends { date: string; month?: string }>(list: T[] = []) => list.filter((x) => x.date <= today && budgetMonth(x) >= from)
   const total = (list: Deposit[]) => sum(list, (d) => d.amount)
   return net(past(data.txs)) + net(past(loanTxs(data.loans))) - total(past(data.goals.flatMap((g) => g.deposits))) + total(past(data.fixes))
 }
@@ -183,23 +196,23 @@ const loanBills = (data: Money, month: string) => sum((data.loans ?? []).filter(
  */
 export function carried(data: Money, month: string, today: string) {
   if (data.carry === false) return 0
-  const from = `${month}-01`
-  const before = <T extends { date: string }>(list: T[]) => list.filter((x) => x.date < from)
+  const before = <T extends { date: string; month?: string }>(list: T[]) => list.filter((x) => budgetMonth(x) < month)
   const real = net(before(data.txs)) + net(before(loanTxs(data.loans))) + sum(before(data.fixes ?? []), (d) => d.amount) - sum(before(data.goals.flatMap((g) => g.deposits)), (d) => d.amount)
   const now = monthOf(today)
-  if (month <= now) return real
+  if (month <= now) return real + late(data.recurring, month)
   // Mois à venir : les échéances du mois en cours seront passées d'ici là.
-  return real + sum(upcoming(data.recurring, now), (r) => (r.type === 'income' ? r.amount : -r.amount)) - loanBills(data, now)
+  return real + late(data.recurring, now) + sum(upcoming(data.recurring, now), (r) => (r.type === 'income' ? r.amount : -r.amount)) - loanBills(data, now)
 }
 
 /** `left` = carry + fix + income + expected - spent - putAside - bills + loans. */
 export function summary(data: Money, month: string, today: string) {
-  const list = data.txs.filter((t) => monthOf(t.date) === month)
+  const list = data.txs.filter((t) => budgetMonth(t) === month)
   const income = sum(list.filter((t) => t.type === 'income'), (t) => t.amount)
   const spent = sum(list.filter((t) => t.type === 'expense'), (t) => t.amount)
   const putAside = sum(data.goals.flatMap((g) => g.deposits).filter((d) => monthOf(d.date) === month), (d) => d.amount)
   const current = month === monthOf(today)
-  const due = current ? upcoming(data.recurring, month) : []
+  // Un revenu en retard reste attendu dans son mois, même passé.
+  const due = current ? upcoming(data.recurring, month) : month < monthOf(today) ? data.recurring.filter((r) => r.wait && r.nextMonth <= month) : []
   const bills = sum(due.filter((r) => r.type === 'expense'), (r) => r.amount) + (current ? loanBills(data, month) : 0)
   const expected = sum(due.filter((r) => r.type === 'income'), (r) => r.amount)
   const loans = net(loanTxs(data.loans).filter((t) => monthOf(t.date) === month))
@@ -213,7 +226,7 @@ export function summary(data: Money, month: string, today: string) {
 /** Mois à résumer, du plus récent au premier qui contient quelque chose. */
 export function monthsWithData(data: Money, today: string) {
   const now = monthOf(today)
-  const dates = [...data.txs, ...data.goals.flatMap((g) => g.deposits), ...loanTxs(data.loans), ...(data.fixes ?? [])].map((x) => monthOf(x.date))
+  const dates = [...data.txs, ...data.goals.flatMap((g) => g.deposits), ...loanTxs(data.loans), ...(data.fixes ?? [])].map(budgetMonth)
   const first = dates.reduce((a, b) => (b < a ? b : a), now)
   const list = dates.length ? [now] : []
   while (list.length && list[list.length - 1] > first) list.push(addMonths(list[list.length - 1], -1))
@@ -241,7 +254,7 @@ export function habits(txs: Tx[], since: string, count = 4) {
 export function history(txs: Tx[], lastMonth: string, count = 6) {
   return Array.from({ length: count }, (_, i) => {
     const month = addMonths(lastMonth, i - count + 1)
-    const list = txs.filter((t) => monthOf(t.date) === month)
+    const list = txs.filter((t) => budgetMonth(t) === month)
     return {
       month,
       income: sum(list.filter((t) => t.type === 'income'), (t) => t.amount),
@@ -264,9 +277,9 @@ export function parseBackup(text: string): Omit<Data, 'ready'> {
   const ok =
     d.categories.every((c: any) => isStr(c?.id) && isStr(c.name) && isStr(c.scene) && isStr(c.tint) && isType(c.type) && isAmount(c.budget) &&
       (c.extra === undefined || (isAmount(c.extra?.amount) && isDate(`${c.extra.month}-01`)))) &&
-    d.txs.every((t: any) => isStr(t?.id) && isType(t.type) && isAmount(t.amount) && ids.has(t.categoryId) && isDate(t.date) && isStr(t.note)) &&
+    d.txs.every((t: any) => isStr(t?.id) && isType(t.type) && isAmount(t.amount) && ids.has(t.categoryId) && isDate(t.date) && isStr(t.note) && (t.month === undefined || isDate(`${t.month}-01`))) &&
     d.recurring.every((r: any) => isStr(r?.id) && isType(r.type) && isAmount(r.amount) && ids.has(r.categoryId) && isStr(r.note) &&
-      Number.isInteger(r.day) && r.day >= 1 && r.day <= 31 && isDate(`${r.nextMonth}-01`) && r.nextMonth >= '2000-01') &&
+      Number.isInteger(r.day) && r.day >= 1 && r.day <= 31 && isDate(`${r.nextMonth}-01`) && r.nextMonth >= '2000-01' && (r.wait === undefined || r.wait === true)) &&
     d.goals.every((g: any) => isStr(g?.id) && isStr(g.name) && isAmount(g.target) && isStr(g.scene) && isStr(g.tint) &&
       (g.photo === undefined || (isStr(g.photo) && g.photo.startsWith('data:image/'))) &&
       (g.deadline === undefined || isDate(g.deadline)) && (g.done === undefined || typeof g.done === 'boolean') &&
@@ -297,7 +310,7 @@ export function toCsv(data: Data) {
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((t) => [
       t.date, t.type === 'income' ? 'Revenu' : 'Dépense', cell(names.get(t.categoryId) ?? ''), cell(t.note),
-      ((t.type === 'income' ? t.amount : -t.amount) / 100).toFixed(2).replace('.', ','),
+      ((t.type === 'income' ? t.amount : -t.amount) / 100).toFixed(2).replace('.', ','), budgetMonth(t),
     ].join(';'))
-  return '\ufeff' + ['Date;Type;Catégorie;Note;Montant', ...rows].join('\r\n')
+  return '\ufeff' + ['Date;Type;Catégorie;Note;Montant;Compte pour', ...rows].join('\r\n')
 }

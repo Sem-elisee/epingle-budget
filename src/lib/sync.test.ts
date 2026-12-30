@@ -246,7 +246,7 @@ describe('chiffrement', { timeout: 60_000 }, async () => {
     expect(await code(open({ ...keys, id: other.id }, 3, box))).toBe('corrupt')
     expect(await code(open({ ...other, id: keys.id }, 3, box))).toBe('corrupt')
     expect(await code(open(keys, 3, box.slice(0, 60) + (box[60] === 'A' ? 'B' : 'A') + box.slice(61)))).toBe('corrupt')
-    expect(await code(open(keys, 3, '3' + box.slice(1)))).toBe('update')
+    expect(await code(open(keys, 3, '4' + box.slice(1)))).toBe('update')
     expect(await code(open(keys, 3, await seal(keys, 3, { ...payload, data: data({ categories: [] }) })))).toBe('corrupt')
   })
   it('supporte plusieurs mégaoctets de photos', async () => {

@@ -12,6 +12,9 @@ export const pickShared = ({ name, avatar, currency, categories, txs, recurring,
 /** Contenu qu'une version d'avant 1.14 effacerait sans le savoir. */
 export const hasNew = (d: Shared) => !!d.loans?.length || !!d.fixes?.length || d.carry === false
 
+/** Contenu qu'une version d'avant 1.15 compterait dans le mauvais mois, ou enregistrerait avant qu'il soit reçu. */
+export const hasShifted = (d: Shared) => d.txs.some((t) => t.month) || d.recurring.some((r) => r.wait)
+
 type Item = { id: string }
 type Obj = Record<string, unknown>
 

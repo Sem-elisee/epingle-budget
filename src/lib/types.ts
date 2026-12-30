@@ -28,6 +28,8 @@ export interface Tx {
   date: string // AAAA-MM-JJ
   note: string
   recurringId?: string
+  /** Mois (AAAA-MM) où ce revenu compte, s'il n'est pas celui de `date` : un salaire de décembre reçu en janvier. */
+  month?: string
 }
 
 export interface Recurring {
@@ -39,6 +41,8 @@ export interface Recurring {
   day: number
   /** Prochain mois (AAAA-MM) à enregistrer. */
   nextMonth: string
+  /** Revenu dont la date varie : rien ne s'enregistre avant que la personne dise l'avoir reçu. */
+  wait?: true
 }
 
 export interface Deposit { id: string; amount: number; date: string }

@@ -5,8 +5,8 @@ import type { SheetState } from '../components/forms'
 import { LoanSection } from '../components/Loans'
 import { showRecap } from '../components/MonthRecap'
 import { CorrectButton } from '../components/Correct'
-import { installment, leftIn, reminders, loanDay, saved, spentByCategory, summary, uid, upcoming } from '../lib/budget'
-import { addMonths, dayInMonth, daysAgo, daysInMonth, monthLabel, monthName, monthOf, shortDate, today } from '../lib/dates'
+import { installment, leftIn, reminders, loanDay, saved, spentByCategory, summary, uid, upcoming, waitingMonths } from '../lib/budget'
+import { addMonths, dayInMonth, daysAgo, daysInMonth, monthLabel, monthName, monthOf, ofMonth, shortDate, today } from '../lib/dates'
 import { backupIsOld } from '../lib/files'
 import { useLock } from '../lib/lock'
 import { PinSheet } from '../components/Pin'
@@ -111,7 +111,6 @@ function Hint({ many }: { many: boolean }) {
 }
 
 /** « d’avril », mais « de mars ». */
-const ofMonth = (month: string) => (/^[aeiouy]/.test(monthName(month)) ? 'd’' : 'de ') + monthName(month)
 const badge = 'tnum absolute top-3 left-3 rounded-full bg-white px-3 py-1 text-sm font-bold'
 
 /** Le lien entre les mois : ce qui restait, plus les revenus, donne ce qu'on a ; ce qui reste passe au mois suivant. */
@@ -171,11 +170,18 @@ function PinButton({ h, level, art, over = false, name, onClick, children }: { h
 const inDays = (n: number) => (n < 0 ? 'en retard' : n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`)
 
 /** Prévu d'ici la fin du mois : une répétition, ou la mensualité d'un crédit. `amount` porte son signe. */
-interface Due { id: string; name: string; date: string; amount: number; pay: () => void; loan?: boolean }
+interface Due { id: string; name: string; date: string; amount: number; pay: () => void; loan?: boolean; /** Revenu à confirmer : le mois où il compte. */ wait?: string; /** Un mois plus ancien se confirme d'abord. */ later?: boolean }
 function dueList(data: Data, month: string): Due[] {
   const { saveTx, saveRecurring, payLoan } = useStore.getState()
   return [
-    ...upcoming(data.recurring, month).map((r) => ({
+    ...data.recurring.flatMap((r) => waitingMonths(r, month).map((x, i) => ({
+      id: `${r.id}:${x}`, name: r.note || data.categories.find((c) => c.id === r.categoryId)?.name || 'Revenu', date: dayInMonth(x, r.day), amount: r.amount, wait: x, later: i > 0,
+      pay: () => {
+        saveTx({ id: `${r.id}:${x}`, type: r.type, amount: r.amount, categoryId: r.categoryId, note: r.note, date: today(), recurringId: r.id, month: x === monthOf(today()) ? undefined : x })
+        saveRecurring({ ...r, nextMonth: addMonths(x, 1) })
+      },
+    }))),
+    ...upcoming(data.recurring, month).filter((r) => !r.wait).map((r) => ({
       id: r.id, name: r.note || data.categories.find((c) => c.id === r.categoryId)?.name || 'Opération', date: dayInMonth(month, r.day), amount: r.type === 'income' ? r.amount : -r.amount,
       pay: () => {
         saveTx({ id: uid(), type: r.type, amount: r.amount, categoryId: r.categoryId, note: r.note, date: today(), recurringId: r.id })
@@ -207,7 +213,7 @@ function DueSheet({ month, onClose }: { month: string; onClose: () => void }) {
   }
   return (
     <Sheet title="À venir ce mois-ci" onClose={onClose}>
-      <p className="text-soft">{list.some((d) => !d.loan) && 'Chaque opération répétée s’ajoute seule le jour prévu. Si elle est déjà passée, dis-le ici. '}{list.some((d) => d.loan) && 'Un remboursement de crédit attend toujours ta confirmation.'}</p>
+      <p className="text-soft">{list.some((d) => !d.loan && !d.wait) && 'Chaque opération répétée s’ajoute seule le jour prévu. Si elle est déjà passée, dis-le ici. '}{list.some((d) => d.wait) && 'Un revenu à date variable attend que tu dises l’avoir reçu ; il compte pour son mois. '}{list.some((d) => d.loan) && 'Un remboursement de crédit attend toujours ta confirmation.'}</p>
       <ul className="mt-3 divide-y divide-line">
         {list.map((r) => {
           const { name, date } = r
@@ -217,10 +223,10 @@ function DueSheet({ month, onClose }: { month: string; onClose: () => void }) {
             <li key={r.id} className="flex items-center gap-3 py-3">
               <span className="min-w-0 flex-1 leading-snug">
                 <span className="block font-semibold break-words">{name}</span>
-                <span className="flex flex-wrap gap-x-3 text-sm text-soft"><span className={`tnum font-semibold whitespace-nowrap ${tone(r.amount)}`}>{money(r.amount, currency, { sign: true })}</span><span>{shortDate(date)}, {inDays(Number(date.slice(8)) - Number(today().slice(8)))}</span></span>
+                <span className="flex flex-wrap gap-x-3 text-sm text-soft"><span className={`tnum font-semibold whitespace-nowrap ${tone(r.amount)}`}>{money(r.amount, currency, { sign: true })}</span><span>{r.wait ? `pour ${monthName(r.wait)}, pas encore reçu` : `${shortDate(date)}, ${inDays(Number(date.slice(8)) - Number(today().slice(8)))}`}</span></span>
                 <span role="status" className="block text-sm font-medium">{sure && 'Une fois noté, il ne pourra plus être supprimé.'}</span>
               </span>
-              <button className="btn btn-quiet shrink-0 px-4 text-sm" aria-label={`${done} : ${name}`} onClick={() => settle(r)}><Check size={17} />{done}</button>
+              {!r.later && <button className="btn btn-quiet shrink-0 px-4 text-sm" aria-label={`${done} : ${name}${r.wait ? ` pour ${monthName(r.wait)}` : ''}`} onClick={() => settle(r)}><Check size={17} />{done}</button>}
             </li>
           )
         })}
@@ -379,7 +385,7 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
                 {due.slice(0, 4).map((r) => (
                   <li key={r.id}>
                     <span className="board-due-name truncate font-semibold">{r.name}</span>
-                    <span className="board-due-date tnum text-soft">{shortDate(r.date)}</span>
+                    <span className="board-due-date tnum text-soft">{r.wait ? monthName(r.wait) : shortDate(r.date)}</span>
                     <span className={`tnum text-right ${tone(r.amount)}`}>{money(r.amount, currency, { sign: true })}</span>
                   </li>
                 ))}
