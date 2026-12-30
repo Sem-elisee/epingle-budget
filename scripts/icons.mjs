@@ -21,14 +21,18 @@ for (const [w, h, d] of JSON.parse(await readFile('scripts/iphones.json', 'utf8'
 await sharp({ create: { width: 1024, height: 1024, channels: 4, background: '#0000' } })
   .composite([{ input: await rounded(824, 185).png().toBuffer(), left: 100, top: 100 }]).png().toFile('build/icon.png')
 
-// Windows : jusqu'à 48 px, le dessin est agrandi, sans liseré, et calé sur les pixels pour rester net.
+// Windows : jusqu'à 96 px, le dessin est sans liseré et calé sur les pixels pour rester net.
+// La pièce et sa part forment un carré, centré avec la même marge des quatre côtés.
 const small = (s) => {
-  const a = Math.round((s * 7) / 16), b = s - a, gap = Math.max(1, Math.round(s / 16)), r = (s * 6) / 16
+  const gap = 2 * Math.max(1, Math.round(s / 32)), margin = Math.round(s * 0.16), r = (s - gap) / 2 - margin
+  const a = margin + r, b = s - a
   return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}"><rect width="${s}" height="${s}" rx="${s * 0.2}" fill="#17315C"/>
     <path d="M${a} ${b}v${-r}a${r} ${r} 0 1 0 ${r} ${r}Z" fill="#FFC533"/><path d="M${a + gap} ${b - gap}v${-r}a${r} ${r} 0 0 1 ${r} ${r}Z" fill="#FFF"/></svg>`))
 }
+// Au-delà, le logo complet, recentré : sa part dépasse en haut à droite.
+const centered = Buffer.from((await readFile(src, 'utf8')).replace(/(<rect[^>]*\/>)([\s\S]*)<\/svg>/, '$1<g transform="translate(-12 12)">$2</g></svg>').replace('fill="#17315C"', 'rx="102" fill="#17315C"'))
 const image = async (s) => {
-  const img = s <= 48 ? small(s) : rounded(s, s * 0.2)
+  const img = s <= 96 ? small(s) : sharp(centered).resize(s)
   if (s === 256) return img.png().toBuffer()
   // Sous 256 px, le format ICO classique : bitmap BGRA de bas en haut, puis masque vide.
   const px = await img.ensureAlpha().raw().toBuffer()
@@ -39,7 +43,8 @@ const image = async (s) => {
   for (let i = 0; i < bgra.length; i += 4) [bgra[i], bgra[i + 2]] = [bgra[i + 2], bgra[i]]
   return Buffer.concat([head, bgra, Buffer.alloc(Math.ceil(s / 32) * 4 * s)])
 }
-const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+// 24 px à 125, 150, 175 et 200 % : 30, 36, 42 et 48. Une taille absente serait réduite par Windows, donc floue.
+const sizes = [16, 20, 24, 28, 30, 32, 36, 40, 42, 48, 60, 64, 72, 96, 128, 256]
 const images = await Promise.all(sizes.map(image))
 const dir = Buffer.alloc(6 + 16 * sizes.length)
 dir.writeUInt16LE(1, 2); dir.writeUInt16LE(sizes.length, 4)
