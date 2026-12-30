@@ -1,12 +1,16 @@
 import { autoTx, parseBackup, refundId } from './budget'
 import { addMonths } from './dates'
-import type { Category, Data, Goal, Recurring, Tx } from './types'
+import type { Category, Data, Goal, Loan, Recurring, Tx } from './types'
 
 /** Ce qui est commun à tous les appareils reliés. Le thème reste propre à chacun. */
 export type Shared = Omit<Data, 'ready' | 'theme'>
 
-export const pickShared = ({ name, avatar, currency, categories, txs, recurring, goals }: Shared): Shared =>
-  ({ name, avatar, currency, categories, txs, recurring, goals })
+/** Tous les champs sont écrits, même absents : sans cela, l'écran garderait l'ancienne valeur. */
+export const pickShared = ({ name, avatar, currency, categories, txs, recurring, goals, loans, fixes, carry }: Shared): Shared =>
+  ({ name, avatar, currency, categories, txs, recurring, goals, loans: loans?.length ? loans : undefined, fixes: fixes?.length ? fixes : undefined, carry: carry === false ? false : undefined })
+
+/** Contenu qu'une version d'avant 1.14 effacerait sans le savoir. */
+export const hasNew = (d: Shared) => !!d.loans?.length || !!d.fixes?.length || d.carry === false
 
 type Item = { id: string }
 type Obj = Record<string, unknown>
@@ -65,6 +69,9 @@ function mergeList<T extends Item>(base: T[], local: T[], remote: T[], join = me
 
 const mergeGoal = (b: Goal | undefined, l: Goal, r: Goal): Goal =>
   ({ ...mergeFields(b, l, r), deposits: mergeList(b?.deposits ?? [], l.deposits, r.deposits) })
+
+const mergeLoan = (b: Loan | undefined, l: Loan, r: Loan): Loan =>
+  ({ ...mergeFields(b, l, r), payments: mergeList(b?.payments ?? [], l.payments, r.payments) })
 
 function mergeRecurring(b: Recurring | undefined, l: Recurring, r: Recurring): Recurring {
   const both = b && l.nextMonth !== b.nextMonth && r.nextMonth !== b.nextMonth
@@ -154,7 +161,8 @@ export function tidy(d: Shared): Shared {
     const amount = -deposits.reduce((n, x) => (x === refund ? n : n + x.amount), 0)
     return refund.amount === amount && deposits === g.deposits ? g : { ...g, deposits: deposits.map((x) => (x === refund ? { ...x, amount } : x)) }
   })
-  return { ...d, categories, txs, recurring, goals }
+  const loans = d.loans?.length ? unique(d.loans).map((l) => { const payments = unique(l.payments); return payments === l.payments ? l : { ...l, payments } }) : undefined
+  return { ...d, categories, txs, recurring, goals, loans, fixes: d.fixes?.length ? unique(d.fixes) : undefined }
 }
 
 /** Fusion à trois : `common` est le dernier état commun, `local` cet appareil, `remote` la copie en ligne. */
@@ -171,6 +179,9 @@ export function merge(common: Shared, local: Shared, remote: Shared): Shared {
     txs: mergeList(base.txs, l.txs, r.txs, mergeFields, touched),
     recurring: mergeList(base.recurring, l.recurring, r.recurring, mergeRecurring, touched),
     goals: mergeList(base.goals, l.goals, r.goals, mergeGoal),
+    loans: mergeList(base.loans ?? [], l.loans ?? [], r.loans ?? [], mergeLoan),
+    fixes: mergeList(base.fixes ?? [], l.fixes ?? [], r.fixes ?? []),
+    carry: pick(base.carry, l.carry, r.carry),
   })
 }
 
@@ -182,12 +193,15 @@ export function revert(before: Shared, after: Shared, now: Shared): Shared {
     return was.filter((x) => !t.has(x.id) || n.has(x.id))
   }
   const [then, today] = [byId(after.goals), byId(now.goals)]
+  const [thenL, todayL] = [byId(after.loans ?? []), byId(now.loans ?? [])]
   return merge(after, {
     ...before,
     categories: alive(before.categories, after.categories, now.categories),
     txs: alive(before.txs, after.txs, now.txs),
     recurring: alive(before.recurring, after.recurring, now.recurring),
     goals: alive(before.goals, after.goals, now.goals).map((g) => ({ ...g, deposits: alive(g.deposits, then.get(g.id)?.deposits ?? [], today.get(g.id)?.deposits ?? []) })),
+    loans: alive(before.loans ?? [], after.loans ?? [], now.loans ?? []).map((l) => ({ ...l, payments: alive(l.payments, thenL.get(l.id)?.payments ?? [], todayL.get(l.id)?.payments ?? []) })),
+    fixes: alive(before.fixes ?? [], after.fixes ?? [], now.fixes ?? []),
   }, now)
 }
 

@@ -97,7 +97,7 @@ export function MonthLine({ month, txs, categories, currency }: { month: string;
         {list.length ? `Voir ${list.length > 1 ? `les ${list.length} dépenses` : 'la dépense'} du ${shortDate(date)}` : `Voir les dépenses ${/^[ao]/.test(monthName(month)) ? 'd’' : 'de '}${monthName(month)}`}
       </button>
       <details className="text-sm">
-        <summary className="py-3 font-semibold">Voir chaque jour</summary>
+        <summary className="fold">Voir chaque jour</summary>
         <table className="tnum w-full text-right">
           <caption className="sr-only">Dépenses de {monthLabel(month)}, jour par jour</caption>
           <thead><tr className="text-soft"><th scope="col" className="py-1.5 text-left font-medium">Jour</th><th scope="col" className="font-medium">Dépensé</th><th scope="col" className="font-medium">Total</th></tr></thead>

@@ -43,7 +43,7 @@ describe('synthèse', () => {
     expect(s.left).toBe(100000 - 1000 - 2000 - 5000); expect(s.daysLeft).toBe(10); expect(s.perDay).toBe(9200)
   })
   it('retire une envie sans réécrire le passé', () => {
-    const at = (g: typeof goals, m: string) => summary({ txs: [], recurring: [], goals: g }, m, '2026-03-10').left
+    const at = (g: typeof goals, m: string) => summary({ txs: [], recurring: [], goals: g, carry: false }, m, '2026-03-10').left
     const refunded = archiveGoal(goals, 'g', true, '2026-03-10') as typeof goals
     expect([at(refunded, '2026-02'), at(refunded, '2026-03')]).toEqual([-2000, 2000])
     const bought = archiveGoal(goals, 'g', false, '2026-03-10') as typeof goals

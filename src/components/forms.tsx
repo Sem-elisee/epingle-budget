@@ -1,14 +1,15 @@
-import { Check, ImagePlus, Pencil, Pin, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { habits, saved, spentByCategory, uid } from '../lib/budget'
+import { CalendarCheck, Check, ImagePlus, Pencil, Pin, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { balance, habits, leftIn, received, room, saved, spentByCategory, uid, type Share } from '../lib/budget'
 import { addMonths, dayInMonth, dayLabel, daysAgo, monthLabel, monthOf, today, validDate } from '../lib/dates'
 import { money, parseMoney, toInput } from '../lib/format'
 import { shrinkPhoto } from '../lib/files'
 import { useStore } from '../lib/store'
 import { withUndo } from '../lib/toast'
-import type { Category, Goal, Recurring, Tx, TxType } from '../lib/types'
+import type { Category, Goal, Loan, Recurring, Tx, TxType } from '../lib/types'
 import { sceneFor } from '../lib/tints'
 import { Art, LevelArt } from './Art'
+import { LoanForm, LoanView } from './Loans'
 import { DangerButton, Field, Gauge, LookPicker, Segmented, Sheet } from './ui'
 
 export type SheetState =
@@ -17,6 +18,9 @@ export type SheetState =
   | { kind: 'envelope'; id: string; month: string }
   | { kind: 'goal'; goal?: Goal }
   | { kind: 'goalView'; id: string }
+  | { kind: 'remove'; what: 'category' | 'goal'; id: string }
+  | { kind: 'loan'; loan?: Loan }
+  | { kind: 'loanView'; id: string }
   | null
 
 type Nav = { open: (s: SheetState) => void; close: () => void }
@@ -29,6 +33,9 @@ export function Sheets({ sheet, ...nav }: Nav & { sheet: SheetState }) {
     case 'envelope': return <Envelope {...nav} id={sheet.id} month={sheet.month} />
     case 'goal': return <GoalForm {...nav} goal={sheet.goal} />
     case 'goalView': return <GoalView {...nav} id={sheet.id} />
+    case 'remove': return <RemoveSheet key={sheet.id} {...nav} what={sheet.what} id={sheet.id} />
+    case 'loan': return <LoanForm {...nav} loan={sheet.loan} />
+    case 'loanView': return <LoanView {...nav} id={sheet.id} />
   }
 }
 
@@ -61,10 +68,10 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
   }
 
   // Aperçu : l'image du budget se délave pendant la saisie, avant même d'ajouter.
-  const chosen = picked ? list.find((c) => c.id === cat) : undefined
   const month = monthOf(validDate(date) ? date : today())
+  const chosen = picked ? list.find((c) => c.id === cat) : undefined
   const before = !chosen ? 0 : (spentByCategory(txs, month)[cat] ?? 0) - (tx?.type === 'expense' && tx.categoryId === cat && monthOf(tx.date) === month ? tx.amount : 0)
-  const rest = chosen ? chosen.budget - before - (cents ?? 0) : 0
+  const rest = chosen ? leftIn(chosen, before + (cents ?? 0), month) : 0
   const preview = !chosen ? (type === 'expense' ? 'Choisis un budget pour voir ce qu’il restera.' : 'Choisis d’où vient cet argent.')
     : type === 'income' ? `S’ajoute à tes revenus de ${monthLabel(month).toLowerCase()}.`
     : !chosen.budget ? `Aucun plafond pour ${chosen.name}.`
@@ -96,7 +103,7 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
       const done = `${money(cents, currency)} ${tx ? 'enregistrés' : 'ajoutés'}`
       const c = categories.find((x) => x.id === cat)!
       if (type === 'income' || !c.budget || monthOf(date) !== monthOf(today())) return `${done} dans ${c.name}.`
-      const left = c.budget - (spentByCategory(useStore.getState().txs, monthOf(date))[cat] ?? 0)
+      const left = leftIn(c, spentByCategory(useStore.getState().txs, monthOf(date))[cat] ?? 0, monthOf(date))
       return left < 0 ? `${done}. ${c.name} est dépassé de ${money(-left, currency)}.` : `${done}. Il reste ${money(left, currency)} pour ${c.name}.`
     })
     close()
@@ -177,8 +184,8 @@ function TxForm({ tx, categoryId, initialDate, close }: Nav & { tx?: Tx; categor
   )
 }
 
-function CategoryForm({ category, close }: Nav & { category?: Category }) {
-  const { currency, saveCategory, removeCategory } = useStore()
+function CategoryForm({ category, open, close }: Nav & { category?: Category }) {
+  const { currency, saveCategory } = useStore()
   const [name, setName] = useState(category?.name ?? '')
   const [budget, setBudget] = useState(toInput(category?.budget ?? 0))
   const [chosen, setScene] = useState(category?.scene)
@@ -191,7 +198,7 @@ function CategoryForm({ category, close }: Nav & { category?: Category }) {
     e.preventDefault()
     setTried(true)
     if (!name.trim() || cents === null) return
-    withUndo(() => saveCategory({ id: category?.id ?? uid(), type: category?.type ?? 'expense', name: name.trim(), budget: cents, scene, tint }), category ? `${name.trim()} est à jour.` : `Budget ${name.trim()} créé.`)
+    withUndo(() => saveCategory({ id: category?.id ?? uid(), type: category?.type ?? 'expense', name: name.trim(), budget: cents, scene, tint, extra: category?.extra }), category ? `${name.trim()} est à jour.` : `Budget ${name.trim()} créé.`)
     close()
   }
   return (
@@ -206,7 +213,7 @@ function CategoryForm({ category, close }: Nav & { category?: Category }) {
         <LookPicker scene={scene} tint={tint} onScene={setScene} onTint={setTint} />
         <div className="sheet-actions flex flex-wrap gap-2">
           <button className="btn btn-main flex-1">{category ? 'Enregistrer' : 'Créer le budget'}</button>
-          {category && category.id !== 'autre' && <DangerButton onConfirm={() => { withUndo(() => removeCategory(category.id), `Budget ${category.name} supprimé.`); close() }}>Supprimer</DangerButton>}
+          {category && category.id !== 'autre' && <RemoveButton what="category" id={category.id} open={open} close={close}>Supprimer</RemoveButton>}
         </div>
         {category && category.id !== 'autre' && <p className="text-sm text-soft">En cas de suppression, ses opérations passent dans « Divers ».</p>}
       </form>
@@ -218,18 +225,21 @@ function Envelope({ id, month, open, close }: Nav & { id: string; month: string 
   const { categories, txs, currency } = useStore()
   const c = categories.find((x) => x.id === id)
   if (!c) return null
+  const got = received(c, month)
   const spent = spentByCategory(txs, month)[id] ?? 0
-  const left = c.budget - spent
+  const left = leftIn(c, spent, month)
   const when = monthLabel(month).toLowerCase()
   const list = txs.filter((t) => t.categoryId === id && monthOf(t.date) === month).sort((a, b) => b.date.localeCompare(a.date))
   return (
-    <Sheet title={c.name} onClose={close} art={<LevelArt level={c.budget ? 1 - spent / c.budget : 1} scene={c.scene} tint={c.tint} />}>
+    <Sheet title={c.name} onClose={close} art={<LevelArt level={c.budget ? left / c.budget : 1} scene={c.scene} tint={c.tint} />}>
       <p className={`tnum font-display text-4xl leading-tight font-extrabold tracking-tight break-words ${c.budget ? (left < 0 ? 'text-alert' : '') : spent ? 'text-loss' : ''}`}>{money(c.budget ? Math.abs(left) : spent, currency)}</p>
       <p className="text-soft">{!c.budget ? `dépensés en ${when}, sans plafond` : left < 0 ? `de dépassement en ${when}` : `restants en ${when}`}</p>
-      {c.budget > 0 && <Gauge level={left / c.budget} tint={c.tint} label={left < 0 ? 'Plafond dépassé' : `Reste ${Math.round((left / c.budget) * 100)} %`} detail={`${money(spent, currency)} sur ${money(c.budget, currency)}`} />}
+      {c.budget > 0 && <Gauge level={left / c.budget} tint={c.tint} label={left < 0 ? 'Plafond dépassé' : `Reste ${Math.round((left / c.budget) * 100)} %`} detail={`sur ${money(c.budget, currency)}`} />}
+      {c.budget > 0 && <p className="tnum mt-2 text-sm text-soft">Dépensé : {money(spent, currency)}.{got > 0 && <> Reçu d’un transfert : <span className="font-semibold text-gain">{money(got, currency, { sign: true })}</span>, ce mois seulement.</>}</p>}
       <div className="mt-5 flex flex-wrap gap-2">
         <button className="btn btn-main flex-1 px-4! whitespace-nowrap" onClick={() => open({ kind: 'tx', categoryId: id, date: month === monthOf(today()) ? undefined : dayInMonth(month, 31) })}><Plus size={18} />Ajouter une dépense</button>
         <button className="btn btn-quiet px-4! max-sm:grow" onClick={() => open({ kind: 'category', category: c })}><Pencil size={17} />Modifier</button>
+        {id !== 'autre' && <RemoveButton what="category" id={id} open={open} close={close}>Supprimer</RemoveButton>}
       </div>
       {list.length === 0 ? <p className="mt-6 text-soft">Aucune dépense ce mois-ci.</p> : (
         <ul className="mt-4 divide-y divide-line">
@@ -260,10 +270,13 @@ function GoalForm({ goal, close }: Nav & { goal?: Goal }) {
   const [tried, setTried] = useState(false)
   const cents = parseMoney(target, currency)
   const deadlineOk = !deadline || validDate(deadline)
+  // Le prix ne descend pas sous ce qui est déjà de côté. Une envie qui dépasse déjà reste modifiable.
+  const have = goal ? saved(goal) : 0
+  const tooLow = !!cents && cents < have && cents !== goal?.target
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!name.trim() || !cents || !deadlineOk) return
+    if (!name.trim() || !cents || tooLow || !deadlineOk) return
     withUndo(() => saveGoal({ id: goal?.id ?? uid(), deposits: goal?.deposits ?? [], name: name.trim(), target: cents, scene, tint, photo, deadline: deadline || undefined }), goal ? `${name.trim()} est à jour.` : `${name.trim()} est épinglé au tableau.`)
     close()
   }
@@ -286,7 +299,7 @@ function GoalForm({ goal, close }: Nav & { goal?: Goal }) {
         <Field label="Qu’est-ce qui te fait envie ?" error={tried && !name.trim() ? 'Donne un nom à cette envie.' : undefined}>
           <input className="field" maxLength={50} placeholder="Un voyage, un ordinateur, un canapé…" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label={`Prix à atteindre (${currency})`} error={tried && !cents ? 'Saisis un montant supérieur à zéro.' : undefined}>
+        <Field label={`Prix à atteindre (${currency})`} error={!tried ? undefined : !cents ? 'Saisis un montant supérieur à zéro.' : tooLow ? `Tu as déjà mis ${money(have, currency)} de côté : le prix ne peut pas être plus bas.` : undefined}>
           <input className="field tnum" inputMode="decimal" autoComplete="off" value={target} onChange={(e) => setTarget(e.target.value)} />
         </Field>
         <Field label="Pour quand ?" hint="Facultatif. Sert à calculer combien mettre de côté par mois." error={tried && !deadlineOk ? 'Choisis une date entre 2000 et 2099.' : undefined}>
@@ -313,6 +326,7 @@ function GoalView({ id, open, close }: Nav & { id: string }) {
   const move = (sign: 1 | -1) => {
     const cents = parseMoney(amount, currency)
     if (!cents) return setError('Saisis un montant supérieur à zéro.')
+    if (sign > 0 && cents > missing) return setError(missing ? `Il ne manque que ${money(missing, currency)} : tu ne peux pas mettre plus.` : 'Cette envie est déjà complète.')
     if (sign < 0 && cents > have) return setError(`Tu ne peux pas reprendre plus que ${money(have, currency)}.`)
     withUndo(() => deposit(id, cents * sign), sign > 0 ? `${money(cents, currency)} mis de côté pour ${g.name}.` : `${money(cents, currency)} repris.`)
     close()
@@ -328,27 +342,127 @@ function GoalView({ id, open, close }: Nav & { id: string }) {
           : `Il manque ${money(missing, currency)}.`}
       </p>
       <form noValidate className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); move(1) }}>
-        <Field label={`Montant (${currency})`} error={error || undefined}>
-          <input className="field tnum" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Field label={`Montant (${currency})`} hint={missing ? `${money(missing, currency)} au maximum pour compléter cette envie.` : undefined} error={error || undefined}>
+          <input className="field tnum" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => { setAmount(e.target.value); setError('') }} />
         </Field>
         <div className="sheet-actions flex flex-wrap gap-2">
-          <button className="btn btn-main flex-1">Mettre de côté</button>
+          <button className="btn btn-main flex-1 disabled:opacity-50" disabled={!missing}>{missing ? 'Mettre de côté' : 'Envie complète'}</button>
           <button type="button" className="btn btn-quiet" disabled={have <= 0} onClick={() => move(-1)}>Reprendre</button>
         </div>
       </form>
       <div className="mt-5 flex flex-wrap justify-between gap-2">
         <button className="btn btn-quiet" onClick={() => open({ kind: 'goal', goal: g })}><Pencil size={17} />Modifier</button>
-        {have <= 0 && <DangerButton onConfirm={() => { withUndo(() => removeGoal(id, false), 'Envie supprimée.'); close() }}>Supprimer l’envie</DangerButton>}
+        <RemoveButton what="goal" id={id} open={open} close={close}>Supprimer l’envie</RemoveButton>
       </div>
       {have > 0 && (
         <div className="mt-5 border-t border-line pt-4">
-          <p className="text-sm text-soft">Retirer cette envie du tableau : l’argent est-il dépensé, ou revient-il dans ton budget du mois ?</p>
+          <p className="text-sm text-soft">Tu l’as achetée ? L’argent mis de côté est alors dépensé, et l’envie quitte le tableau.</p>
           <div className="-ml-5 flex flex-wrap">
-            <DangerButton onConfirm={() => { withUndo(() => removeGoal(id, false), `${g.name} : c’est acheté.`); close() }}>C’est acheté</DangerButton>
-            <DangerButton onConfirm={() => { withUndo(() => removeGoal(id, true), `${money(have, currency)} de retour dans ton budget.`); close() }}>Récupérer l’argent</DangerButton>
+            <DangerButton onConfirm={() => { withUndo(() => removeGoal(id), `${g.name} : c’est acheté.`); close() }}>C’est acheté</DangerButton>
           </div>
         </div>
       )}
+    </Sheet>
+  )
+}
+
+/** Le champ qui vient de s'ouvrir remonte au-dessus de la barre de boutons. */
+const bringUp = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
+
+/** Sans solde, supprime après confirmation. Avec un solde, demande d'abord où va l'argent. */
+function RemoveButton({ what, id, open, close, children }: Nav & { what: 'category' | 'goal'; id: string; children: string }) {
+  const data = useStore()
+  const name = (what === 'goal' ? data.goals : data.categories).find((x) => x.id === id)?.name
+  if (balance(data, what, id, monthOf(today())) > 0) return <button type="button" className="btn btn-danger" onClick={() => open({ kind: 'remove', what, id })}>{children}</button>
+  return <DangerButton onConfirm={() => { withUndo(() => data.removeInto(what, id, []), `${name} : supprimé.`); close() }}>{children}</DangerButton>
+}
+
+function RemoveSheet({ what, id, close }: Nav & { what: 'category' | 'goal'; id: string }) {
+  const data = useStore()
+  const { currency, categories, goals, removeInto } = data
+  /** Montant saisi pour chaque destination cochée. */
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const [tried, setTried] = useState(false)
+  const openedAt = useRef(performance.now())
+  const month = monthOf(today())
+  const it = (what === 'goal' ? goals : categories).find((x) => x.id === id)
+  if (!it) return null
+  const m = (n: number) => money(n, currency)
+  const amount = balance(data, what, id, month)
+  const place = (kind: Share['kind'], x: Goal | Category) => ({ kind, id: x.id, key: kind + x.id, name: x.name, free: room(data, kind, x.id, month), x })
+  const wishes = goals.filter((g) => !g.done && g.id !== id).map((g) => place('goal', g))
+  // Un budget sans plafond n'a pas de solde : rien à y ajouter.
+  const budgets = categories.filter((c) => c.type === 'expense' && c.id !== id && c.budget > 0).map((c) => place('category', c))
+  // Choix explicite : l'argent ne reste jamais dans le mois sans que la personne l'ait dit.
+  const keep = { kind: 'month' as const, id: '', key: 'month', name: 'ton mois', free: amount }
+  type Place = Pick<(typeof wishes)[number], 'id' | 'key' | 'name' | 'free'> & { kind: Share['kind'] | 'month' }
+  const chosen = [...wishes, ...budgets, keep].filter((p) => p.key in typed).map((p) => ({ ...p, cents: parseMoney(typed[p.key], currency) }))
+  const total = chosen.reduce((n, p) => n + (p.cents ?? 0), 0)
+  const rest = amount - total
+  const stuck = tried && rest > 0
+  const wrong = (p: { cents: number | null; free: number; kind: string }) => (p.cents !== null && p.cents > p.free
+    ? p.kind === 'month' ? `Il n’y a que ${m(p.free)}.` : p.kind === 'goal' ? `${m(p.free)} au maximum : c’est ce qui manque à cette envie.` : `${m(p.free)} au maximum : son plafond serait dépassé.`
+    : tried && !p.cents ? 'Saisis un montant supérieur à zéro.' : '')
+  const blocked = chosen.find((p) => wrong(p))
+  const row = (p: Place, art: ReactNode, text: string) => {
+    const on = p.key in typed, mine = chosen.find((c) => c.key === p.key), error = mine ? wrong(mine) : ''
+    const full = p.free === 0
+    return (
+      <div key={p.key} className={`rounded-2xl border-2 ${on ? 'border-ink bg-field' : full ? 'border-dashed border-line' : 'border-line'}`}>
+        <label className={`flex min-h-14 items-center gap-3 rounded-2xl p-2 pr-4 has-focus-visible:outline-3 has-focus-visible:outline-brand ${full ? '' : 'cursor-pointer'}`}>
+          <input type="checkbox" className="sr-only" disabled={full} checked={on} onChange={() => setTyped((t) => {
+            const { [p.key]: old, ...others } = t
+            // Proposé : tout ce qui reste à répartir, dans la limite de la place libre.
+            return old !== undefined ? others : { ...t, [p.key]: toInput(Math.max(0, Math.min(rest, p.free))) }
+          })} />
+          <span className={`relative size-11 shrink-0 overflow-hidden rounded-xl ${full ? 'opacity-50' : ''}`}>{art}</span>
+          <span className="min-w-0 flex-1 leading-snug"><span className="block font-semibold break-words">{p.kind === 'month' ? 'Garder dans mon mois' : p.name}</span><span className="tnum block text-sm text-soft">{text}</span></span>
+          {!full && <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-lg ${on ? 'bg-ink text-page' : 'border-2 border-soft'}`}>{on && <Check size={16} strokeWidth={3} />}</span>}
+        </label>
+        {on && (
+          <div ref={bringUp} className="scroll-mt-20 scroll-mb-44 px-3 pb-3">
+            <Field label={`Montant pour ${p.name} (${currency})`} error={error || undefined}>
+              <input data-wrong={error ? '' : undefined} className="field tnum bg-raised!" inputMode="decimal" autoComplete="off" value={typed[p.key]} onChange={(e) => setTyped((t) => ({ ...t, [p.key]: e.target.value }))} />
+            </Field>
+          </div>
+        )}
+      </div>
+    )
+  }
+  return (
+    <Sheet title={`Supprimer ${it.name} ?`} onClose={close}>
+      <p>Il y a encore <strong className="tnum whitespace-nowrap">{m(amount)}</strong> {what === 'goal' ? 'de côté dans cette envie' : 'dans ce budget'}. Choisis où va tout cet argent avant de supprimer.</p>
+      <div className="mt-4 space-y-2">
+        {wishes.length > 0 && <p className="text-sm font-semibold">Vers une envie</p>}
+        {wishes.map((p) => { const g = p.x as Goal; return row(p, <LevelArt level={saved(g) / g.target} scene={g.scene} tint={g.tint} photo={g.photo} />, p.free ? `Peut recevoir ${m(p.free)}` : 'Complète : ne peut rien recevoir') })}
+        {budgets.length > 0 && <p className="pt-2 text-sm font-semibold">Vers un budget, pour ce mois</p>}
+        {budgets.map((p) => { const c = p.x as Category; return row(p, <Art scene={c.scene} tint={c.tint} />, p.free ? `Peut recevoir ${m(p.free)}, plafond ${m(c.budget)}` : `Plein : plafond de ${m(c.budget)} atteint`) })}
+        <p className="pt-2 text-sm font-semibold">Ou</p>
+        {row(keep, <span className="grid size-full place-items-center"><CalendarCheck size={24} /></span>, what === 'goal' ? 'Il revient dans « Il te reste »' : 'Il reste dans « Il te reste »')}
+      </div>
+      {what === 'category' && <p className="mt-4 text-sm text-soft">Ses opérations passent dans « Divers ».</p>}
+      <div className="sheet-actions mt-3 border-t border-line">
+        <span aria-hidden="true" className="mb-2 block h-2 overflow-hidden rounded-full bg-line"><span className={`grow-bar block h-full rounded-full ${blocked || rest < 0 ? 'bg-out' : 'bg-in'}`} style={{ width: `${amount > 0 ? Math.min(1, total / amount) * 100 : 0}%` }} /></span>
+        {stuck && !blocked ? (
+          <div role="alert" className="mb-3 rounded-2xl bg-alert p-4 text-page">
+            <p className="tnum font-semibold">Suppression impossible : il reste encore {m(rest)} dans {it.name}.</p>
+            <button type="button" className="mt-1 min-h-11 text-left text-sm font-semibold underline underline-offset-4" onClick={() => setTyped((t) => ({ ...t, month: toInput((parseMoney(t.month ?? '', currency) ?? 0) + rest) }))}>Les garder dans mon mois</button>
+          </div>
+        ) : (
+          <p role="status" className={`tnum mb-2 text-sm font-semibold ${blocked || rest < 0 ? 'text-alert' : ''}`}>{blocked ? `${blocked.name} : ${wrong(blocked).replace(/^S/, 's')}` : rest < 0 ? `Tu as réparti ${m(-rest)} de trop : il n’y a que ${m(amount)}.` : rest ? `Encore ${m(rest)} à placer.` : 'Tout l’argent est placé.'}</p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn flex-1 bg-alert text-page" onClick={() => {
+            // Un double appui sur « Supprimer » ne traverse pas cette feuille.
+            if (performance.now() - openedAt.current < 600) return
+            setTried(true)
+            if (rest !== 0 || chosen.some((p) => !p.cents || p.cents > p.free)) return chosen.length ? document.querySelector<HTMLInputElement>('dialog[open] [data-wrong]')?.focus() : undefined
+            withUndo(() => removeInto(what, id, chosen.flatMap((p) => (p.kind === 'month' ? [] : [{ kind: p.kind, id: p.id, amount: p.cents! }]))), `${it.name} : supprimé. ${m(total)} vers ${new Intl.ListFormat('fr').format(chosen.map((p) => p.name))}.`)
+            close()
+          }}>{chosen.some((p) => p.kind !== 'month') ? 'Transférer et supprimer' : 'Supprimer'}</button>
+          <button type="button" data-autofocus className="btn btn-quiet" onClick={close}>Annuler</button>
+        </div>
+      </div>
     </Sheet>
   )
 }

@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { Art } from '../components/Art'
+import { Band, EmptyArt } from '../components/Band'
 import { history, spentByCategory } from '../lib/budget'
 import { addMonths, monthLabel, monthName, monthOf, monthShort, today } from '../lib/dates'
 import { compact, money, tone } from '../lib/format'
@@ -9,6 +10,7 @@ import type { SheetState } from '../components/forms'
 import { TINTS } from '../lib/tints'
 import type { Category } from '../lib/types'
 import { MonthLine, ticks } from '../components/MonthLine'
+import { MonthRecap, showRecap } from '../components/MonthRecap'
 import { MonthNav } from './Board'
 import { useMedia } from './Journal'
 
@@ -103,14 +105,12 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
 
   return (
     <div>
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-2 lg:mb-6">
-        <h1 className="text-4xl font-extrabold tracking-tight">Tendances</h1>
-        <MonthNav month={month} setMonth={setMonth} />
-      </header>
-      {empty ? <p className="py-10 text-lg">{txs.length ? 'Aucune opération sur ces six mois.' : 'Ajoute quelques opérations : tes tendances apparaîtront ici.'}</p> : (
+      <Band scene="marches" title="Tendances"><MonthNav month={month} setMonth={setMonth} compact /></Band>
+      {empty ? <div className="empty"><EmptyArt kind="pousse" /><p className="font-display text-xl font-bold">{txs.length ? 'Aucune opération sur ces six mois.' : 'Ajoute quelques opérations : tes tendances apparaîtront ici.'}</p></div> : (
         <>
           <p className="max-w-3xl font-display text-2xl leading-snug font-semibold text-balance lg:text-3xl">{current ? `Au ${nth} ${monthName(month)}` : `En ${monthName(month)}`}, tu as dépensé <span className={tone(-spent)}>{m(spent)}</span>{compared}</p>
           {reason && <p className="mt-2 max-w-3xl text-lg text-soft">{reason}</p>}
+          <button className="btn btn-quiet mt-5 text-sm" onClick={showRecap}>Voir le récap mois par mois</button>
           <div className="mt-9 grid gap-12 lg:mt-11 lg:grid-cols-[5fr_6fr] lg:gap-8 xl:gap-14">
             <MonthLine month={month} txs={txs} categories={categories} currency={currency} />
             <section aria-labelledby="t-cat" className="min-w-0">
@@ -198,7 +198,7 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
           <button className="btn btn-quiet self-start text-sm" onClick={() => showOperations()}>Voir les opérations {/^[ao]/.test(monthName(month)) ? 'd’' : 'de '}{monthName(month)}</button>
           </div>
           <details className="text-sm lg:self-end" open={wide}>
-            <summary className="py-3 font-semibold">Voir les chiffres</summary>
+            <summary className="fold">Voir les chiffres</summary>
             <table className="tnum w-full text-right">
               <thead><tr className="text-soft"><th scope="col" className="py-1.5 text-left font-medium">Mois</th><th scope="col" className="font-medium">Revenus</th><th scope="col" className="font-medium">Dépenses</th></tr></thead>
               <tbody>{h.map((x) => <tr key={x.month} className={`border-t border-line ${x.month === month ? 'font-bold' : ''}`}><th scope="row" className={`py-2 text-left ${x.month === month ? '' : 'font-medium'}`}>{monthLabel(x.month)}</th><td className={`pl-2 ${tone(x.income)}`}>{m(x.income)}</td><td className={`pl-2 ${tone(-x.expense)}`}>{m(x.expense)}</td></tr>)}</tbody>
@@ -207,6 +207,7 @@ export function Trends({ month, setMonth, open }: { month: string; setMonth: (m:
         </section>
         </>
       )}
+      <MonthRecap month={month} />
     </div>
   )
 }

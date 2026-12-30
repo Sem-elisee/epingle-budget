@@ -1,13 +1,15 @@
 import { ArrowDownLeft, ArrowDownWideNarrow, ArrowUpRight, ChevronDown, ChevronsUpDown, ChevronUp, Search, X } from 'lucide-react'
 import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Art } from '../components/Art'
+import { Band, EmptyArt } from '../components/Band'
+import { LOAN, LOAN_NAMES, loanTxs, type LoanTx } from '../lib/budget'
 import { Segmented } from '../components/ui'
 import type { SheetState } from '../components/forms'
 import { dayInMonth, dayLabel, monthLabel, monthOf, shortDate, today } from '../lib/dates'
 import { money, tone } from '../lib/format'
 import { searchTxs, useJournal } from '../lib/journal'
 import { useStore } from '../lib/store'
-import type { Scene, Tint, Tx } from '../lib/types'
+import type { Category, Scene, Tint, Tx } from '../lib/types'
 import { MonthNav } from './Board'
 
 /** Lignes affichées d'un coup : assez pour un mois chargé, sans ralentir la saisie. */
@@ -24,12 +26,17 @@ export function useMedia(query: string) {
   )
 }
 
+/** Les mouvements des crédits se lisent ici comme des opérations ; les toucher ouvre le crédit. */
+const LOAN_CATS = Object.entries(LOAN_NAMES).map(([id, name]): [string, Category] => [id, { id, name, scene: 'banque', tint: id === `${LOAN}rembourse` ? 'marine' : 'pistache', type: 'expense', budget: 0 }])
+const sheetOf = (t: Tx | LoanTx): SheetState => ('loanId' in t ? { kind: 'loanView', id: t.loanId } : { kind: 'tx', tx: t })
+
 export function Journal({ month, setMonth, open }: { month: string; setMonth: (m: string) => void; open: (s: SheetState) => void }) {
-  const { txs, categories, currency } = useStore()
+  const { txs: own, loans, categories, currency } = useStore()
+  const txs = useMemo<Tx[]>(() => (loans ? [...own, ...loanTxs(loans)] : own), [own, loans])
   const { query, kind, by, up, day: asked } = useJournal()
   const set = useJournal.setState
   const wide = useMedia('(min-width: 1024px)')
-  const cats = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const cats = useMemo(() => new Map([...categories.map((c) => [c.id, c] as const), ...LOAN_CATS]), [categories])
   // Le champ répond tout de suite, la liste suit.
   const text = useDeferredValue(query).trim()
   // La recherche porte sur tout l'historique ; sans recherche, on montre le mois choisi.
@@ -70,7 +77,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
   const count = `${matches.length} ${text ? 'résultat' : 'opération'}${matches.length > 1 ? 's' : ''}`
 
   const row = (t: Tx, first?: number) => (
-    <tr key={t.id} className="lists-row" onClick={() => open({ kind: 'tx', tx: t })}>
+    <tr key={t.id} className="lists-row" onClick={() => open(sheetOf(t))}>
       {first !== 0 && (
         <th scope={first ? 'rowgroup' : 'row'} rowSpan={first} className="lists-day" onClick={(e) => first && e.stopPropagation()}>
           <div className="sticky top-16">
@@ -101,7 +108,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
     const detail = [t.note && c?.name, by === 'amount' && `${shortDate(t.date)}${year(t.date)}`].filter(Boolean)
     return (
       <li key={t.id}>
-        <button className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-2xl px-2 py-1.5 text-left hover:bg-field" onClick={() => open({ kind: 'tx', tx: t })}>
+        <button className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-2xl px-2 py-1.5 text-left hover:bg-field" onClick={() => open(sheetOf(t))}>
           {art(t)}
           <span className="min-w-0 flex-1 leading-snug">
             <span className="line-clamp-2 font-medium break-words">{t.note || c?.name}</span>
@@ -120,14 +127,13 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
 
   return (
     <div ref={root}>
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-2 lg:mb-6">
-        <h1 className="text-4xl font-extrabold tracking-tight">Opérations</h1>
+      <Band scene="marche" title="Opérations">
         {/* Le choix du mois garde sa place pendant la recherche : le champ ne bouge pas sous le doigt. */}
         <div className="grid items-center *:[grid-area:1/1]">
-          <div className={searching ? 'invisible' : ''}><MonthNav month={month} setMonth={setMonth} /></div>
-          {searching && <p className="font-display text-lg font-bold lg:text-right">Tout l’historique</p>}
+          <div className={searching ? 'invisible' : ''}><MonthNav month={month} setMonth={setMonth} compact /></div>
+          {searching && <p className="px-4 font-display text-lg font-bold">Tout l’historique</p>}
         </div>
-      </header>
+      </Band>
       <div className="mb-6 grid gap-3 md:grid-cols-[1fr_22rem] md:gap-4">
         <div className="relative">
           <Search size={20} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-soft" />
@@ -162,8 +168,10 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
         </div>
       )}
       {!matches.length && (
-        <div className="py-4">
-          <p className="text-lg break-words" role="status">
+        <div className="empty">
+          <EmptyArt kind={text ? 'loupe' : 'corde'} />
+          <div className="min-w-0">
+          <p className="font-display text-xl font-bold break-words" role="status">
             {kind !== 'all' ? `${kind === 'income' ? 'Aucun revenu' : 'Aucune dépense'} ${where}.` : text ? `Rien ne correspond à « ${text} ».` : `Aucune opération ${where}.`}
           </p>
           {other > 0 ? <p className="mt-1 text-soft">{`${other} ${kind === 'income' ? 'dépense' : 'revenu'}${other > 1 ? 's' : ''} ${text ? (other > 1 ? 'correspondent' : 'correspond') : 'ce mois-là'}. Le filtre ne montre que les ${kindName}.`}</p>
@@ -171,6 +179,7 @@ export function Journal({ month, setMonth, open }: { month: string; setMonth: (m
           <div className="mt-4 flex flex-wrap gap-2">
             {other > 0 && <button className="btn btn-main" onClick={() => set({ kind: 'all' })}>Tout afficher</button>}
             {!text && <button className={`btn ${other ? 'btn-quiet' : 'btn-main'}`} onClick={() => open({ kind: 'tx', date: month === monthOf(today()) ? undefined : dayInMonth(month, Number(today().slice(8))) })}>Ajouter une opération</button>}
+          </div>
           </div>
         </div>
       )}

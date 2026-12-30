@@ -4,6 +4,7 @@
 @import './styles/board.css' layer(components);
 @import './styles/lists.css' layer(components);
 @import './styles/panels.css' layer(components);
+@import './styles/lock.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
@@ -27,6 +28,7 @@
   --color-paper-soft: var(--paper-soft);
   --color-paper-brand: var(--paper-brand);
   --color-paper-alert: var(--paper-alert);
+  --color-paper-gain: var(--paper-gain);
 }
 
 :root {
@@ -37,7 +39,7 @@
   /* Revenu en vert, dépense en rouge : --in et --out pour les graphiques, --gain et --loss pour les chiffres. */
   --gain: #14713a; --loss: #c3241d;
   /* Sur papier clair (nuage, étiquettes, aplats teintés) : identiques dans les deux thèmes. */
-  --paper-ink: #12233d; --paper-soft: #526179; --paper-brand: #1f55c4; --paper-alert: #b3201b;
+  --paper-ink: #12233d; --paper-soft: #526179; --paper-brand: #1f55c4; --paper-alert: #b3201b; --paper-gain: #14713a;
 }
 [data-theme='dark'] {
   color-scheme: dark;
@@ -52,6 +54,8 @@
   body { @apply bg-page font-sans text-ink antialiased; overscroll-behavior-y: none; }
   h1, h2, h3 { @apply font-display; text-wrap: balance; }
   button, a, summary { cursor: pointer; touch-action: manipulation; }
+  /* Téléphone et tablette : on fait défiler, on ne zoome pas. iOS ne suit pas toujours la balise viewport ; voir aussi main.tsx. */
+  @media (pointer: coarse) { html, body, dialog, button, a, summary, label, input, select, textarea { touch-action: pan-x pan-y; } }
   :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 }
 
@@ -89,6 +93,7 @@ dialog.sheet::backdrop { background: rgb(8 16 31 / .55); }
 .sheet-actions { position: sticky; bottom: 0; z-index: 1; margin-inline: -1.5rem; padding: .75rem 1.5rem max(.75rem, env(safe-area-inset-bottom)); background: var(--raised); }
 @keyframes shake { 25% { transform: translateX(-8px); } 50% { transform: translateX(7px); } 75% { transform: translateX(-4px); } }
 .shake { animation: shake .3s; }
+.toast { background: #17315c; color: #fff; outline: 2px solid rgb(255 255 255 / .25); }
 .toast { transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
 @starting-style { .toast { transform: translateY(16px); opacity: 0; } }
 

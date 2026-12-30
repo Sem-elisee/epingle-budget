@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { archiveGoal, autoTx, postRecurring } from './budget'
+import { archiveGoal, archiveLoan, autoTx, postRecurring, correct } from './budget'
 import { addMonths, dayInMonth } from './dates'
 import { openDisk, toText } from './disk'
 import { syncOnce, type Link, type Ports } from './engine'
@@ -246,7 +246,7 @@ describe('chiffrement', { timeout: 60_000 }, async () => {
     expect(await code(open({ ...keys, id: other.id }, 3, box))).toBe('corrupt')
     expect(await code(open({ ...other, id: keys.id }, 3, box))).toBe('corrupt')
     expect(await code(open(keys, 3, box.slice(0, 60) + (box[60] === 'A' ? 'B' : 'A') + box.slice(61)))).toBe('corrupt')
-    expect(await code(open(keys, 3, '2' + box.slice(1)))).toBe('update')
+    expect(await code(open(keys, 3, '3' + box.slice(1)))).toBe('update')
     expect(await code(open(keys, 3, await seal(keys, 3, { ...payload, data: data({ categories: [] }) })))).toBe('corrupt')
   })
   it('supporte plusieurs mégaoctets de photos', async () => {
@@ -312,7 +312,7 @@ function world(seed: number, devices: number, real?: { keys: Awaited<ReturnType<
   const fact = new Map<string, { born: boolean; byHand: boolean; removed: boolean; restored: boolean; fuzzy: boolean; edits: Map<string, { by: Set<number>; value: unknown }> }>()
   const about = (id: string) => { let f = fact.get(id); if (!f) fact.set(id, f = { born: false, byHand: false, removed: false, restored: false, fuzzy: false, edits: new Map() }); return f }
   const owner = new Map<string, string>()
-  const items = (d: Shared) => new Map<string, Record<string, unknown>>([...d.txs.map((t) => [t.id, t] as const), ...d.goals.flatMap((g) => g.deposits.map((x) => [x.id, x] as const))] as any)
+  const items = (d: Shared) => new Map<string, Record<string, unknown>>([...d.txs.map((t) => [t.id, t] as const), ...d.goals.flatMap((g) => g.deposits.map((x) => [x.id, x] as const)), ...(d.loans ?? []).flatMap((l) => l.payments.map((x) => [x.id, x] as const))] as any)
   function witness(who: number, before: Shared, after: Shared, auto: boolean) {
     const [a, b] = [items(before), items(after)]
     for (const [id, x] of b) {
@@ -334,6 +334,9 @@ function world(seed: number, devices: number, real?: { keys: Awaited<ReturnType<
     // Envie retirée d'un bloc : gardée si l'autre l'a modifiée, et ses versements avec elle.
     for (const g of [...before.goals, ...after.goals]) for (const x of g.deposits) owner.set(x.id, g.id)
     for (const g of before.goals) if (!after.goals.some((x) => x.id === g.id)) for (const [id, of] of owner) if (of === g.id) about(id).fuzzy = true
+    // Crédit effacé d'un bloc : même règle.
+    for (const l of [...(before.loans ?? []), ...(after.loans ?? [])]) for (const x of l.payments) owner.set(x.id, l.id)
+    for (const l of before.loans ?? []) if (!after.loans?.some((x) => x.id === l.id)) for (const [id, of] of owner) if (of === l.id) about(id).fuzzy = true
     // Répétition modifiée, arrêtée ou ramenée en arrière : ses opérations supprimées peuvent légitimement revenir.
     const next = new Map(after.recurring.map((r) => [r.id, r]))
     for (const r of before.recurring) {
@@ -389,7 +392,8 @@ function world(seed: number, devices: number, real?: { keys: Awaited<ReturnType<
     const s = d.state!
     const [t, c, r, g] = [one(s.txs), one(s.categories.filter((x) => x.id !== 'autre')), one(s.recurring), one(s.goals.filter((x) => !x.done))]
     const newTx = () => change(d, (s) => ({ ...s, txs: [...s.txs, tx(uid(), { amount: 1 + int(9999), categoryId: one(s.categories).id, date: today(), note: uid() })] }))
-    switch (int(17)) {
+    const lo = one(s.loans ?? [])
+    switch (int(24)) {
       case 0: case 1: case 2: return newTx()
       case 3: case 4: return t ? change(d, (s) => ({ ...s, txs: swap(s.txs, t.id, (x) => ({ ...x, ...one([{ amount: int(9999) }, { note: uid() }, { date: dayInMonth(month, 1 + int(28)) }]) })) })) : newTx()
       case 5: case 6: return t && change(d, (s) => ({ ...s, txs: s.txs.filter((x) => x.id !== t.id) }))
@@ -403,6 +407,12 @@ function world(seed: number, devices: number, real?: { keys: Awaited<ReturnType<
       case 13: return change(d, (s) => ({ ...s, goals: [...s.goals, goal({ id: uid() })] }))
       case 14: return g && change(d, (s) => ({ ...s, goals: swap(s.goals, g.id, (x) => ({ ...x, deposits: [...x.deposits, { id: uid(), amount: 1 + int(500), date: today() }] })) }))
       case 15: return g && change(d, (s) => ({ ...s, goals: rnd() < .4 ? archiveGoal(s.goals, g.id, rnd() < .5, today()) : swap(s.goals, g.id, (x) => ({ ...x, name: uid() })) }))
+      case 17: return change(d, (s) => ({ ...s, loans: [...(s.loans ?? []), { id: uid(), name: uid(), way: one(['owe', 'lent'] as const), total: 5000, start: today(), payments: [] }] }))
+      case 18: case 19: return lo && change(d, (s) => ({ ...s, loans: swap(s.loans!, lo.id, (x) => ({ ...x, payments: [...x.payments, { id: uid(), amount: 1 + int(500), date: today() }] })) }))
+      case 20: return lo?.payments.length && change(d, (s) => ({ ...s, loans: swap(s.loans!, lo.id, (x) => ({ ...x, payments: x.payments.slice(1) })) }))
+      case 21: return lo && change(d, (s) => ({ ...s, loans: rnd() < .5 ? archiveLoan(s.loans!, lo.id, rnd() < .5) : swap(s.loans!, lo.id, (x) => ({ ...x, monthly: 1 + int(900) })) }))
+      case 22: return change(d, (s) => ({ ...s, fixes: correct(s, int(9999), today()) }))
+      case 23: return s.fixes?.length && change(d, (s) => ({ ...s, fixes: s.fixes!.slice(1) }))
       case 16: { const u = d.undo; if (u) { change(d, (s) => revert(u[0], u[1], s)); d.undo = null } return }
     }
   }
@@ -513,7 +523,7 @@ function world(seed: number, devices: number, real?: { keys: Awaited<ReturnType<
       const end = pickShared(all[0].tabs[0].state)
       for (const t of tabs()) { expect(same(pickShared(t.state), end), 'onglets et appareils identiques').toBe(true); expect(same(pickShared(parse(t.home.shelf.data)), end), 'disque à jour').toBe(true) }
       expect(isValid(end)).toBe(true)
-      const every = [...ids(end.txs), ...end.goals.flatMap((g) => ids(g.deposits))]
+      const every = [...ids(end.txs), ...end.goals.flatMap((g) => ids(g.deposits)), ...(end.loans ?? []).flatMap((l) => ids(l.payments))]
       expect(new Set(every).size, 'aucun doublon').toBe(every.length)
       const now = items(end)
       let checked = 0

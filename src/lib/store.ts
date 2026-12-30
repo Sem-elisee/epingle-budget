@@ -1,10 +1,10 @@
 import { createStore, del, get } from 'idb-keyval'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { archiveGoal, postRecurring, uid } from './budget'
+import { archiveGoal, archiveLoan, payment, postRecurring, removeInto, uid, type Share } from './budget'
 import { addMonths, dayInMonth, monthOf, today } from './dates'
 import { openDisk, type Committed } from './disk'
-import type { Category, Data, Goal, Recurring, Scene, Tint, Tx } from './types'
+import type { Category, Data, Goal, Loan, Recurring, Scene, Tint, Tx } from './types'
 
 const cat = (id: string, name: string, scene: Scene, tint: Tint, budget = 0, type: Category['type'] = 'expense'): Category =>
   ({ id, name, scene, tint, budget, type })
@@ -26,7 +26,7 @@ export const STARTERS = [
 ]
 const FALLBACK = [cat('autre', 'Divers', 'autre', 'citron'), cat('salaire', 'Salaire', 'salaire', 'pistache', 0, 'income'), cat('autres-revenus', 'Autres revenus', 'cadeau', 'orange', 0, 'income')]
 
-const empty: Data = { ready: false, name: '', avatar: undefined, currency: 'EUR', theme: 'auto', categories: [], txs: [], recurring: [], goals: [] }
+const empty: Data = { ready: false, name: '', avatar: undefined, currency: 'EUR', theme: 'auto', categories: [], txs: [], recurring: [], goals: [], loans: undefined, fixes: undefined, carry: undefined }
 
 /** Arrondit une proposition à un nombre lisible (deux chiffres significatifs). */
 const nice = (cents: number) => {
@@ -104,10 +104,16 @@ interface Store extends Data {
   saveRecurring: (r: Recurring) => void
   removeRecurring: (id: string) => void
   saveCategory: (c: Category) => void
-  removeCategory: (id: string) => void
+  /** Supprime un budget ou une envie ; `shares` répartit son solde. */
+  removeInto: (what: 'category' | 'goal', id: string, shares: Share[]) => void
   saveGoal: (g: Goal) => void
-  removeGoal: (id: string, refund: boolean) => void
+  removeGoal: (id: string) => void
   deposit: (goalId: string, amount: number) => void
+  saveLoan: (l: Loan) => void
+  removeLoan: (id: string, erase: boolean) => void
+  /** `month` : c'est la mensualité de ce mois. */
+  payLoan: (id: string, amount: number, date: string, month?: string) => void
+  removePayment: (id: string, paymentId: string) => void
   patch: (p: Partial<Data>) => void
   reset: () => void
 }
@@ -156,16 +162,17 @@ export const useStore = create<Store>()(
       },
       removeRecurring: (id) => setState((s) => ({ recurring: s.recurring.filter((r) => r.id !== id) })),
       saveCategory: (c) => setState((s) => ({ categories: upsert(s.categories, c) })),
-      removeCategory: (id) => setState((s) => {
-        // Les opérations sont conservées et rangées dans « Divers ».
-        const move = <T extends { categoryId: string }>(x: T) => (x.categoryId === id ? { ...x, categoryId: 'autre' } : x)
-        return { categories: s.categories.filter((c) => c.id !== id), txs: s.txs.map(move), recurring: s.recurring.map(move) }
-      }),
+      removeInto: (what, id, shares) => setState((s) => removeInto(s, what, id, shares, today())),
       saveGoal: (g) => setState((s) => ({ goals: upsert(s.goals, { ...g, deposits: s.goals.find((x) => x.id === g.id)?.deposits ?? g.deposits }) })),
-      removeGoal: (id, refund) => setState((s) => ({ goals: archiveGoal(s.goals, id, refund, today()) })),
+      removeGoal: (id) => setState((s) => ({ goals: archiveGoal(s.goals, id, false, today()) })),
       deposit: (goalId, amount) => setState((s) => ({
         goals: s.goals.map((g) => g.id === goalId ? { ...g, deposits: [...g.deposits, { id: uid(), amount, date: today() }] } : g),
       })),
+      // Un formulaire ouvert avant une synchronisation n'efface pas les remboursements arrivés entre-temps.
+      saveLoan: (l) => setState((s) => ({ loans: upsert(s.loans ?? [], { ...l, payments: s.loans?.find((x) => x.id === l.id)?.payments ?? l.payments }) })),
+      removeLoan: (id, erase) => setState((s) => ({ loans: archiveLoan(s.loans ?? [], id, erase) })),
+      payLoan: (id, amount, date, month) => setState((s) => ({ loans: s.loans?.map((l) => (l.id === id ? { ...l, payments: [...l.payments, payment(l, amount, date, month)] } : l)) })),
+      removePayment: (id, paymentId) => setState((s) => ({ loans: s.loans?.map((l) => (l.id === id ? { ...l, payments: l.payments.filter((p) => p.id !== paymentId) } : l)) })),
       patch: (p) => setState(p),
       reset: () => setState({ ...empty }),
     }),
@@ -174,7 +181,7 @@ export const useStore = create<Store>()(
       version: 1,
       onRehydrateStorage: () => (_, error) => { if (error) useDisk.setState({ loadFailed: true }) },
       // Une photo retirée dans un autre onglet est absente du disque : elle doit l'être ici aussi.
-      merge: (saved, current) => (saved ? { ...current, avatar: undefined, ...saved } : current),
+      merge: (saved, current) => (saved ? { ...current, avatar: undefined, loans: undefined, fixes: undefined, carry: undefined, ...saved } : current),
       storage: createJSONStorage(() => ({
         getItem: async (k) => { const text = (await get<string>(k, db)) ?? null; disk.loaded(text); return text },
         setItem: () => save(),
@@ -212,6 +219,7 @@ function demo(): Omit<Data, 'ready'> {
     add(m, 15, 'sante', 27.5, 'Pharmacie'); add(m, 16, 'shopping', 69 * k, 'Baskets'); add(m, 22, 'shopping', 41 * k, 'Lampe de bureau')
   }
   const r = (type: Tx['type'], amount: number, categoryId: string, note: string, day: number): Recurring => ({ id: uid(), type, amount, categoryId, note, day, nextMonth: now })
+  const pay = (back: number, amount: number) => ({ id: uid(), amount, date: `${addMonths(now, -back)}-05` })
   const dep = (back: number, amount: number) => ({ id: uid(), amount, date: `${addMonths(now, -back)}-01` })
   return {
     name: '', currency: 'EUR', theme: 'auto', txs,
@@ -220,6 +228,10 @@ function demo(): Omit<Data, 'ready'> {
     goals: [
       { id: uid(), name: 'Dix jours à Lisbonne', target: 140000, scene: 'voyage', tint: 'ciel', deadline: `${addMonths(now, 6)}-01`, deposits: [dep(4, 20000), dep(2, 25000), dep(1, 25000), dep(0, 15000)] },
       { id: uid(), name: 'Matelas de sécurité', target: 300000, scene: 'salaire', tint: 'pistache', deposits: [dep(5, 60000), dep(3, 40000), dep(0, 10000)] },
+    ],
+    loans: [
+      { id: uid(), name: 'Crédit voiture', way: 'owe', total: 480000, start: `${addMonths(now, -4)}-01`, monthly: 20000, day: 27, payments: [pay(4, 20000), pay(3, 20000), pay(2, 20000), pay(1, 20000)] },
+      { id: uid(), name: 'Prêt à Karim', way: 'lent', total: 15000, start: `${addMonths(now, -2)}-10`, payments: [pay(1, 5000)] },
     ],
   }
 }

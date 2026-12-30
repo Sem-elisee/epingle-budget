@@ -1,6 +1,7 @@
 import { Check, Copy, RefreshCw, Smartphone } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { shortDate } from '../lib/dates'
+import { allowErase } from '../lib/erase'
 import { useStore } from '../lib/store'
 import { cancelCode, checkCode, createVault, deleteVault, findVault, newCode, syncAvailable, SyncError, syncNow, unlink, useSync, type Extent, type SyncErrorCode, type SyncStatus } from '../lib/sync'
 import { useToast } from '../lib/toast'
@@ -33,6 +34,7 @@ const say = (text: string) => useToast.setState({ toast: { id: Date.now(), text 
 export async function wipe() {
   try { if (syncAvailable) await unlink() } catch { say('Impossible d’effacer pour l’instant. Réessaie.'); return false }
   useStore.getState().reset()
+  allowErase(false)
   return true
 }
 

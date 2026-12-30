@@ -20,5 +20,12 @@ if (location.protocol !== 'app:') {
   })
 }
 
+// Sur iPhone, pincer l'écran le zoome malgré la balise viewport. Le cadrage de la photo suit les doigts autrement : il marche toujours.
+if (matchMedia('(pointer: coarse)').matches) {
+  const stop = (e: Event) => { if (e.cancelable) e.preventDefault() }
+  for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, stop, { passive: false })
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e) }, { passive: false })
+}
+
 startSync()
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

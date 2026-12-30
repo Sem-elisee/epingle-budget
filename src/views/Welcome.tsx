@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { LevelArt } from '../components/Art'
+import { Art, LevelArt } from '../components/Art'
 import { JoinSheet } from '../components/Sync'
 import { Field } from '../components/ui'
 import { isInstalled, markBackup } from '../lib/files'
@@ -10,6 +10,8 @@ import { syncAvailable } from '../lib/sync'
 import { markExample } from './Board'
 
 const installed = isInstalled()
+/** Les papiers épinglés à côté du logo. */
+const WALL = [['maison', 'lilas'], ['voyage', 'ciel'], ['courses', 'pistache']] as const
 
 /** En haut sur téléphone, pour être lu avant de remplir ; sous le bouton sur grand écran. */
 const InstallTip = ({ className }: { className: string }) => (
@@ -41,7 +43,12 @@ export function Welcome() {
   return (
     <main className="mx-auto max-w-3xl px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-16 sm:px-8 sm:pt-12 lg:grid lg:max-w-7xl lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 xl:gap-x-20">
       <div>
-      <img data-logo src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 mb-5 size-14 rounded-2xl" />
+      <div className="mb-5 flex items-center justify-between gap-4 sm:mb-7">
+        <img data-logo src="./logo.svg" alt="" className="dark:ring-2 dark:ring-white/25 size-14 rounded-2xl" />
+        <div className="wall" aria-hidden="true">
+          {WALL.map(([scene, tint]) => <span key={scene}><Art scene={scene} tint={tint} /></span>)}
+        </div>
+      </div>
       <h1 className="text-5xl leading-[1] font-extrabold tracking-tight sm:text-6xl xl:text-7xl">Ton budget, épinglé au mur</h1>
       <p className="mt-4 max-w-lg text-lg text-soft">Chaque épingle est un budget. Sa couleur se vide quand tu dépenses : un coup d’œil suffit pour savoir où tu en es.</p>
       {syncAvailable && <button type="button" className="btn mt-2 -ml-5 text-left text-brand underline underline-offset-4" onClick={() => setJoining(true)}>J’ai déjà Budget sur un autre appareil</button>}

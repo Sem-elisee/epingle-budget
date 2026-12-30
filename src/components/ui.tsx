@@ -91,12 +91,15 @@ export function Sheet({ title, onClose, children, art, split = false, tint, dirt
   )
 }
 
+/** La barre de boutons, fixée en bas, cacherait le message sur un petit écran. */
+const showError = (el: HTMLElement | null) => { if (el && el === (el.closest('form') ?? el).querySelector('[role=alert]')) el.scrollIntoView({ block: 'nearest' }) }
+
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold">{label}</span>
       {children}
-      {error ? <span role="alert" className="mt-1.5 block text-sm font-medium text-alert">{error}</span>
+      {error ? <span key={error} ref={showError} role="alert" className="mt-1.5 block scroll-mt-24 scroll-mb-28 text-sm font-medium text-alert">{error}</span>
         : hint && <span className="mt-1.5 block text-sm text-soft">{hint}</span>}
     </label>
   )
@@ -179,4 +182,15 @@ export function LookPicker({ scene, tint, onScene, onTint }: { scene: Scene; tin
       </div>
     </div>
   )
+}
+
+/** Ouvre les réglages sur la bonne partie. */
+export function goSettings(title: string) {
+  location.hash = 'reglages'
+  setTimeout(() => {
+    const h = [...document.querySelectorAll('h2')].find((x) => x.textContent === title)
+    // Sur téléphone, la partie peut être repliée.
+    h?.querySelector<HTMLElement>('button[aria-expanded=false]')?.click()
+    if (h) scrollTo(0, h.getBoundingClientRect().top + scrollY - 32)
+  }, 80)
 }

@@ -58,10 +58,12 @@
 .panels-tab-icon { display: grid; place-items: center; width: 3.25rem; height: 1.75rem; border-radius: 999px; transition: background-color .2s; }
 @media (max-width: 1023.9px) {
   .panels-add { transform: translateY(-.9rem); box-shadow: 0 0 0 6px var(--page); }
-  .panels-add:active { transform: translateY(-.9rem) scale(.97); }
+  .panels-add:active { transform: translateY(-.9rem) scale(.94); }
   [aria-current=page] > .panels-tab-icon { background: var(--ink); color: var(--page); }
 }
-@media (min-width: 1024px) { .panels-tab-icon { width: auto; height: auto; } }
+@media (min-width: 1024px) {
+  .panels-tab-icon { width: auto; height: auto; }
+}
 
 /* Clavier du téléphone ouvert (ui.tsx) : la feuille tient au-dessus de lui, le bouton d'action aussi. */
 dialog.panels-kb {
@@ -91,21 +93,4 @@ dialog.panels-kb {
   .panels-kb-short .panels-stage { padding-bottom: .5rem; }
   .panels-kb-short .panels-fields { padding-top: .5rem; }
   .panels-kb-short .panels-cats > p { margin-bottom: .25rem; line-height: 1.2; }
-}
-
-/* Code : tout le pavé visible sans défiler, sur petit téléphone comme en paysage. */
-@media (max-height: 680px) {
-  .panels-lock { padding-block: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-bottom)) !important; }
-  .panels-lock > img { width: 3rem !important; height: 3rem !important; margin-bottom: .5rem !important; border-radius: 1rem !important; }
-  .panels-lock > h1 { margin-bottom: .5rem !important; font-size: 1.5rem !important; }
-  .panels-pad [role=img] { margin-block: .75rem !important; }
-  .panels-pad [role=alert] { min-height: 2.5rem !important; }
-  .panels-keys { gap: .5rem !important; }
-  .panels-keys button { width: 3.75rem !important; height: 3.75rem !important; }
-}
-@media (max-height: 480px) and (orientation: landscape) {
-  .panels-pad { display: grid !important; grid-template-columns: 1fr 1fr !important; align-items: center !important; gap: 1.5rem !important; max-width: 30rem !important; }
-  .panels-keys button { width: 3.25rem !important; height: 3.25rem !important; }
-  .panels-lock { max-width: 34rem !important; padding-block: .5rem !important; }
-  .panels-lock > button { margin-top: 0 !important; }
 }

@@ -1,4 +1,4 @@
-import { isValid, pickShared, type Shared } from './merge'
+import { hasNew, isValid, pickShared, type Shared } from './merge'
 
 export type SyncErrorCode = 'offline' | 'paused' | 'notfound' | 'full' | 'toobig' | 'update' | 'corrupt' | 'server'
   /** Code faux, expiré ou déjà utilisé ; trop d'essais faux ces dix dernières minutes. */
@@ -43,8 +43,10 @@ export async function deriveBox(code: string): Promise<Keys> {
 export interface Payload { data: Shared; seen: Record<string, string> }
 
 /** À augmenter dès qu'une ancienne version de l'app ne saurait pas relire ou garder tout le contenu. */
-const FORMAT = 1
-const aad = (id: string, version: number) => bytes(`epingle|${FORMAT}|${id}|${version}`)
+const FORMAT = 2
+/** 2 : crédits, ou report du mois coupé. Sans eux, on écrit au format 1, que les anciennes versions savent encore lire. */
+const formatFor = (d: Shared) => (hasNew(d) ? 2 : 1)
+const aad = (format: number, id: string, version: number) => bytes(`epingle|${format}|${id}|${version}`)
 
 const through = async (data: BlobPart, stream: CompressionStream | DecompressionStream) =>
   new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer())
@@ -73,10 +75,12 @@ function decrypt(key: CryptoKey, text: string, additionalData: BufferSource) {
 const formatOf = (text: string) => Number(/^(\d+)\./.exec(text)?.[1])
 const content = (text: string) => text.slice(text.indexOf('.') + 1)
 
-const boxAad = (id: string) => bytes(`epingle-depot|${FORMAT}|${id}`)
-export const sealSecret = async ({ id, key }: Keys, secret: Uint8Array<ArrayBufferLike>) => `${FORMAT}.${await encrypt(key, new Uint8Array(secret), boxAad(id))}`
+/** Les dépôts des codes de liaison n'ont pas changé. */
+const BOX_FORMAT = 1
+const boxAad = (id: string) => bytes(`epingle-depot|${BOX_FORMAT}|${id}`)
+export const sealSecret = async ({ id, key }: Keys, secret: Uint8Array<ArrayBufferLike>) => `${BOX_FORMAT}.${await encrypt(key, new Uint8Array(secret), boxAad(id))}`
 export async function openSecret({ id, key }: Keys, text: string): Promise<Uint8Array<ArrayBuffer>> {
-  if (formatOf(text) > FORMAT) throw new SyncError('update')
+  if (formatOf(text) > BOX_FORMAT) throw new SyncError('update')
   try {
     const secret = new Uint8Array(await decrypt(key, content(text), boxAad(id)))
     if (secret.length === 32) return secret
@@ -86,13 +90,15 @@ export async function openSecret({ id, key }: Keys, text: string): Promise<Uint8
 
 export async function seal({ id, key }: Keys, version: number, payload: Payload): Promise<string> {
   const plain = await through(JSON.stringify(payload), new CompressionStream('gzip'))
-  return `${FORMAT}.${await encrypt(key, plain, aad(id, version))}`
+  const format = formatFor(payload.data)
+  return `${format}.${await encrypt(key, plain, aad(format, id, version))}`
 }
 
 export async function open({ id, key }: Keys, version: number, text: string): Promise<Payload> {
-  if (formatOf(text) > FORMAT) throw new SyncError('update')
+  const format = formatOf(text)
+  if (format > FORMAT) throw new SyncError('update')
   try {
-    const plain = await decrypt(key, content(text), aad(id, version))
+    const plain = await decrypt(key, content(text), aad(format, id, version))
     const { data, seen } = JSON.parse(new TextDecoder().decode(await through(plain, new DecompressionStream('gzip'))))
     if (!isValid(data) || typeof seen !== 'object' || !seen) throw new Error('contenu')
     return { data: pickShared(data), seen }

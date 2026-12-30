@@ -16,6 +16,8 @@ export interface Category {
   tint: Tint
   type: TxType
   budget: number
+  /** Argent reçu d'un budget ou d'une envie supprimés : s'ajoute au reste de ce mois seulement. Le plafond, lui, ne change pas. */
+  extra?: { month: string; amount: number }
 }
 
 export interface Tx {
@@ -54,6 +56,26 @@ export interface Goal {
   done?: boolean
 }
 
+/** Crédit ou dette. `owe` : je dois. `lent` : on me doit. */
+export interface Loan {
+  id: string
+  name: string
+  way: 'owe' | 'lent'
+  /** Tout ce qui est à rembourser, intérêts compris. */
+  total: number
+  /** Jour où le suivi commence. Aucune mensualité n'est attendue avant. */
+  start: string
+  deadline?: string
+  monthly?: number
+  /** Jour de la mensualité ; absent : à la fin du mois. */
+  day?: number
+  /** Argent emprunté ou prêté, compté dans le mois de `start`. Absent : ne compte pas. */
+  moved?: number
+  payments: Deposit[]
+  /** Retiré du tableau, gardé pour que les mois passés restent justes. */
+  done?: boolean
+}
+
 export type Theme = 'auto' | 'light' | 'dark'
 
 export interface Data {
@@ -67,4 +89,10 @@ export interface Data {
   txs: Tx[]
   recurring: Recurring[]
   goals: Goal[]
+  /** Absent plutôt que vide : une copie sans crédit reste lisible par les versions d'avant 1.14. */
+  loans?: Loan[]
+  /** Corrections du reste : l'écart entre l'argent réel et le calcul, positif ou négatif. Une par jour au plus. */
+  fixes?: Deposit[]
+  /** Faux : ce qui reste à la fin d'un mois ne passe pas au suivant. Absent : il passe. */
+  carry?: false
 }

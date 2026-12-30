@@ -305,3 +305,20 @@ it('code d’accès : relier un appareil le lui donne', async () => {
   expect(await lock.checkPin('1234')).toBe(true)
   expect(lock.useLock.getState().other).toBe(false)
 })
+
+it('crédits : partent en ligne, se complètent, et le dernier effacé disparaît vraiment', async () => {
+  const t = await linked()
+  const loan = { id: 'pret', name: 'Banque', way: 'owe' as const, total: 9000, start: '2026-01-01', payments: [] }
+  const format = () => rows.get(disk.get('epingle-lien').id)!.data.slice(0, 2)
+  expect(format()).toBe('1.')
+  t.get().saveLoan(loan); t.get().payLoan('pret', 100, '2026-02-01', '2026-02'); await t.syncNow()
+  expect(format()).toBe('2.')
+  await phone(t, (d) => ({ ...d, loans: d.loans!.map((l) => ({ ...l, payments: [...l.payments, { id: 'tel', amount: 50, date: '2026-02-02' }] })) }))
+  await t.syncNow()
+  expect(t.get().loans![0].payments.map((p) => p.id)).toEqual(['pret:2026-02', 'tel'])
+  await phone(t, (d) => ({ ...d, loans: undefined }))
+  await t.syncNow()
+  expect(t.get().loans).toBeUndefined()
+  expect(String(disk.get('epingle'))).not.toContain('Banque')
+  expect(format()).toBe('1.')
+})

@@ -1,9 +1,12 @@
-import { CalendarClock, Check, ChevronLast, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { Bell, CalendarClock, Check, ChevronLast, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { LevelArt, MonthArt } from '../components/Art'
 import type { SheetState } from '../components/forms'
-import { saved, spentByCategory, summary, uid, upcoming } from '../lib/budget'
-import { addMonths, dayInMonth, daysInMonth, monthLabel, monthName, monthOf, shortDate, today } from '../lib/dates'
+import { LoanSection } from '../components/Loans'
+import { showRecap } from '../components/MonthRecap'
+import { CorrectButton } from '../components/Correct'
+import { installment, leftIn, reminders, loanDay, saved, spentByCategory, summary, uid, upcoming } from '../lib/budget'
+import { addMonths, dayInMonth, daysAgo, daysInMonth, monthLabel, monthName, monthOf, shortDate, today } from '../lib/dates'
 import { backupIsOld } from '../lib/files'
 import { useLock } from '../lib/lock'
 import { PinSheet } from '../components/Pin'
@@ -11,9 +14,10 @@ import { useSyncAlert, wipe } from '../components/Sync'
 import { money, tone } from '../lib/format'
 import { useStore } from '../lib/store'
 import { useSync } from '../lib/sync'
-import { withUndo } from '../lib/toast'
-import type { Recurring } from '../lib/types'
-import { Avatar, DangerButton, Sheet } from '../components/ui'
+import { useErase } from '../lib/erase'
+import { record, withUndo } from '../lib/toast'
+import type { Data } from '../lib/types'
+import { Avatar, DangerButton, goSettings, Sheet } from '../components/ui'
 
 /** `compact` : sur téléphone, le retour au mois en cours tient sur la même ligne, pour ne rien décaler. */
 export function MonthNav({ month, setMonth, compact = false }: { month: string; setMonth: (m: string) => void; compact?: boolean }) {
@@ -63,17 +67,6 @@ const PIN_HINT = 'epingle-conseil-code'
 const EXAMPLE = 'epingle-exemple'
 export const markExample = () => localStorage.setItem(EXAMPLE, useStore.getState().txs[0]?.id ?? '')
 
-/** Ouvre les réglages sur la bonne partie. */
-function goSettings(title: string) {
-  location.hash = 'reglages'
-  setTimeout(() => {
-    const h = [...document.querySelectorAll('h2')].find((x) => x.textContent === title)
-    // Sur téléphone, la partie peut être repliée.
-    h?.querySelector<HTMLElement>('button[aria-expanded=false]')?.click()
-    if (h) scrollTo(0, h.getBoundingClientRect().top + scrollY - 32)
-  }, 80)
-}
-
 /** Un seul conseil à la fois : la liaison arrêtée, quitter l'exemple, puis le code, puis la sauvegarde. */
 function Hint({ many }: { many: boolean }) {
   const enabled = useLock((s) => s.enabled)
@@ -121,6 +114,52 @@ function Hint({ many }: { many: boolean }) {
 const ofMonth = (month: string) => (/^[aeiouy]/.test(monthName(month)) ? 'd’' : 'de ') + monthName(month)
 const badge = 'tnum absolute top-3 left-3 rounded-full bg-white px-3 py-1 text-sm font-bold'
 
+/** Le compte du mois : ce qu'on avait, moins ce qui est parti, donne ce qui reste. Mêmes termes que summary().left. */
+function MonthAccount({ month, s }: { month: string; s: ReturnType<typeof summary> }) {
+  const { currency, carry } = useStore()
+  const m = (n: number) => money(n, currency)
+  const [before, next] = [addMonths(month, -1), addMonths(month, 1)]
+  const had: [string, number][] = [['Revenus ' + ofMonth(month), s.income + s.expected]]
+  if (s.carry) had.unshift([`${s.carry > 0 ? 'Reste' : 'Dépassement'} ${ofMonth(before)}`, s.carry])
+  if (s.fix) had.push(['Correction', s.fix])
+  const gone: [string, number][] = [['Dépensé', -s.spent], ...(s.current ? [['À payer ce mois-ci', -s.bills] as [string, number]] : []), ['Mis de côté', -s.putAside]]
+  if (s.loans) gone.push(['Crédits', s.loans])
+  if (![...had, ...gone].some(([, v]) => v)) return null
+  const line = ([l, v]: [string, number]) => (
+    <div key={l}><dt>{l}</dt><dd className={l === 'Mis de côté' ? '' : tone(v)}>{v ? money(v, currency, { sign: true }) : m(0)}</dd></div>
+  )
+  const left = <strong className={`whitespace-nowrap ${tone(s.left)}`}>{m(Math.abs(s.left))}</strong>
+  return (
+    <section aria-label="Le compte du mois" className="board-count tnum mt-5">
+      <div>
+        <h2>Ce que tu avais</h2>
+        <dl>
+          {had.map(line)}
+          {had.length > 1 && <div className="board-sum"><dt>Total pour {monthName(month)}</dt><dd>{m(had.reduce((n, [, v]) => n + v, 0))}</dd></div>}
+        </dl>
+      </div>
+      <div>
+        {/* Un prêt rendu ou une envie vidée font rentrer de l'argent ici. */}
+        <h2>{gone.some(([, v]) => v > 0) ? 'Ce qui a bougé' : 'Ce qui est parti'}</h2>
+        <dl>{gone.map(line)}</dl>
+      </div>
+      <p className="board-left"><span>{s.left < 0 ? 'Dépassement' : s.current ? 'Il te reste' : 'Il restait'}</span> <strong>{m(Math.abs(s.left))}</strong></p>
+      <div className="board-count-end">
+        <p className="text-sm text-balance sm:text-base">
+          {carry !== false && s.left !== 0 && (s.current
+            ? s.left > 0 ? <>Si tu ne dépenses plus rien, {left} s’ajouteront à tes revenus {ofMonth(next)}.</> : <>Ton dépassement de {left} sera retiré de tes revenus {ofMonth(next)}.</>
+            : s.left > 0 ? <>Il restait {left}, ajoutés à {monthName(next)}.</> : <>Le dépassement de {left} a été retiré de {monthName(next)}.</>)}
+          {!s.current && s.spent > 0 && <> Dépense par jour : <strong className="whitespace-nowrap">{m(Math.round(s.spent / daysInMonth(month)))}</strong>.</>}
+        </p>
+        {carry !== false && <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          {s.current && <CorrectButton />}
+          <button className="min-h-11 text-sm font-semibold underline underline-offset-4" onClick={showRecap}>Voir mois par mois</button>
+        </div>}
+      </div>
+    </section>
+  )
+}
+
 /** Une épingle : le pourcentage dit la part de l'image encore en couleur. */
 function PinButton({ h, level, art, over = false, name, onClick, children }: { h: number; level: number | null; art: ReactNode; over?: boolean; name: string; onClick: () => void; children: ReactNode }) {
   return (
@@ -136,40 +175,91 @@ function PinButton({ h, level, art, over = false, name, onClick, children }: { h
   )
 }
 
-const inDays = (n: number) => (n <= 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`)
-const signed = (r: Recurring) => (r.type === 'income' ? r.amount : -r.amount)
+const inDays = (n: number) => (n < 0 ? 'en retard' : n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`)
+
+/** Prévu d'ici la fin du mois : une répétition, ou la mensualité d'un crédit. `amount` porte son signe. */
+interface Due { id: string; name: string; date: string; amount: number; pay: () => void; loan?: boolean }
+function dueList(data: Data, month: string): Due[] {
+  const { saveTx, saveRecurring, payLoan } = useStore.getState()
+  return [
+    ...upcoming(data.recurring, month).map((r) => ({
+      id: r.id, name: r.note || data.categories.find((c) => c.id === r.categoryId)?.name || 'Opération', date: dayInMonth(month, r.day), amount: r.type === 'income' ? r.amount : -r.amount,
+      pay: () => {
+        saveTx({ id: uid(), type: r.type, amount: r.amount, categoryId: r.categoryId, note: r.note, date: today(), recurringId: r.id })
+        saveRecurring({ ...r, nextMonth: addMonths(r.nextMonth, 1) })
+      },
+    })),
+    ...(data.loans ?? []).flatMap((l) => {
+      const amount = installment(l, month)
+      return amount ? [{ id: l.id, name: l.name, date: loanDay(l, month), amount: l.way === 'owe' ? -amount : amount, pay: () => payLoan(l.id, amount, today(), month), loan: true }] : []
+    }),
+  ].sort((a, b) => a.date.localeCompare(b.date))
+}
 
 /** Tout ce qui est prévu d'ici la fin du mois. Une facture payée en avance se règle ici, sans être comptée deux fois. */
 function DueSheet({ month, onClose }: { month: string; onClose: () => void }) {
-  const { recurring, categories, currency, saveTx, saveRecurring } = useStore()
-  const list = upcoming(recurring, month)
-  const settle = (r: Recurring, name: string) => {
-    withUndo(() => {
-      saveTx({ id: uid(), type: r.type, amount: r.amount, categoryId: r.categoryId, note: r.note, date: today(), recurringId: r.id })
-      saveRecurring({ ...r, nextMonth: addMonths(r.nextMonth, 1) })
-    }, `${name} : ${money(r.amount, currency)} enregistrés aujourd’hui.`)
+  const data = useStore()
+  const { currency } = data
+  const list = dueList(data, month)
+  const erasable = useErase((s) => s.allowed)
+  // Un remboursement de crédit est définitif hors du mode suppression : il se touche deux fois.
+  const [asked, setAsked] = useState({ id: '', at: 0 })
+  const settle = (d: Due) => {
+    if (d.loan && !erasable) {
+      if (asked.id !== d.id) { setAsked({ id: d.id, at: performance.now() }); return }
+      if (performance.now() - asked.at < 500) return
+    }
+    ;(d.loan ? record : withUndo)(d.pay, `${d.name} : ${money(Math.abs(d.amount), currency)} enregistrés aujourd’hui.`)
     onClose()
   }
   return (
     <Sheet title="À venir ce mois-ci" onClose={onClose}>
-      <p className="text-soft">Chaque opération s’ajoute seule le jour prévu. Si elle est déjà passée, dis-le ici.</p>
+      <p className="text-soft">{list.some((d) => !d.loan) && 'Chaque opération répétée s’ajoute seule le jour prévu. Si elle est déjà passée, dis-le ici. '}{list.some((d) => d.loan) && 'Un remboursement de crédit attend toujours ta confirmation.'}</p>
       <ul className="mt-3 divide-y divide-line">
         {list.map((r) => {
-          const name = r.note || categories.find((c) => c.id === r.categoryId)?.name || 'Opération'
-          const date = dayInMonth(month, r.day)
+          const { name, date } = r
+          const sure = asked.id === r.id
+          const done = sure ? 'Confirmer' : r.amount > 0 ? 'Déjà reçu' : 'Déjà payé'
           return (
             <li key={r.id} className="flex items-center gap-3 py-3">
               <span className="min-w-0 flex-1 leading-snug">
                 <span className="block font-semibold break-words">{name}</span>
-                <span className="flex flex-wrap gap-x-3 text-sm text-soft"><span className={`tnum font-semibold whitespace-nowrap ${r.type === 'income' ? 'text-gain' : 'text-loss'}`}>{money(signed(r), currency, { sign: true })}</span><span>{shortDate(date)}, {inDays(Number(date.slice(8)) - Number(today().slice(8)))}</span></span>
+                <span className="flex flex-wrap gap-x-3 text-sm text-soft"><span className={`tnum font-semibold whitespace-nowrap ${tone(r.amount)}`}>{money(r.amount, currency, { sign: true })}</span><span>{shortDate(date)}, {inDays(Number(date.slice(8)) - Number(today().slice(8)))}</span></span>
+                <span role="status" className="block text-sm font-medium">{sure && 'Une fois noté, il ne pourra plus être supprimé.'}</span>
               </span>
-              <button className="btn btn-quiet shrink-0 px-4 text-sm" aria-label={`${r.type === 'income' ? 'Déjà reçu' : 'Déjà payé'} : ${name}`} onClick={() => settle(r, name)}><Check size={17} />{r.type === 'income' ? 'Déjà reçu' : 'Déjà payé'}</button>
+              <button className="btn btn-quiet shrink-0 px-4 text-sm" aria-label={`${done} : ${name}`} onClick={() => settle(r)}><Check size={17} />{done}</button>
             </li>
           )
         })}
       </ul>
-      <button className="btn mt-2 -ml-5 underline underline-offset-4" onClick={() => { onClose(); goSettings('Opérations répétées chaque mois') }}>Modifier ou arrêter une répétition</button>
+      {list.some((d) => !d.loan) && <button className="btn mt-2 -ml-5 underline underline-offset-4" onClick={() => { onClose(); goSettings('Opérations répétées chaque mois') }}>Modifier ou arrêter une répétition</button>}
     </Sheet>
+  )
+}
+
+const SEEN = 'epingle-rappel'
+/** Prévient la veille d'une facture. « J'ai vu » la cache jusqu'au lendemain, sauf si une autre s'ajoute. */
+function Reminder({ onOpen }: { onOpen: () => void }) {
+  const data = useStore()
+  const [now, tomorrow] = [today(), daysAgo(-1)]
+  const list = reminders(data, now, tomorrow)
+  const key = [now, ...list.map((b) => b.id + b.date)].join(' ')
+  const [seen, setSeen] = useState(() => localStorage.getItem(SEEN))
+  if (!list.length || seen === key) return null
+  const when = (d: string) => (d === tomorrow ? 'Demain' : d === now ? 'Aujourd’hui' : `En retard depuis le ${shortDate(d)}`)
+  return (
+    <section aria-label="Rappel de factures" className="mb-4 flex items-start gap-3 rounded-3xl bg-ink py-3.5 pr-3 pl-4 text-page sm:items-center">
+      <Bell size={22} aria-hidden="true" className="mt-0.5 shrink-0 sm:mt-0" />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <ul className="min-w-0 space-y-0.5">
+          {list.map((b) => <li key={b.id + b.date} className="tnum break-words">{when(b.date)} : <strong>{b.name}, {money(b.amount, data.currency)}</strong></li>)}
+        </ul>
+        <div className="-ml-4 flex sm:ml-0">
+          {list.some((b) => monthOf(b.date) === monthOf(now)) && <button className="btn px-4 text-sm" onClick={onOpen}>Voir</button>}
+          <button className="btn px-4 text-sm" onClick={() => { localStorage.setItem(SEEN, key); setSeen(key) }}>J’ai vu</button>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -190,7 +280,7 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
 
   const budgets: Pin[] = envelopes.map((c) => {
     const used = spent[c.id] ?? 0
-    const left = c.budget - used
+    const left = leftIn(c, used, month)
     const level = c.budget ? left / c.budget : null
     // Plus le budget est gros, plus l'épingle est haute.
     const h = 0.8 + 0.75 * Math.sqrt(c.budget / max)
@@ -229,26 +319,23 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
   if (s.current && shown !== 'budget') pins.push(add('goal', 'Épingler une envie', 'Un projet, sa photo, son prix'))
   if (s.current && shown !== 'goal') pins.push(add('category', 'Créer un budget', 'Avec un plafond par mois'))
 
-  const due = s.current ? upcoming(data.recurring, month) : []
+  const due = s.current ? dueList(data, month) : []
   // Dépassé, ou presque vide après plusieurs achats : un loyer payé en une fois n'est pas une alerte.
-  const watch = !s.current ? [] : envelopes.map((c) => ({ c, left: c.budget - (spent[c.id] ?? 0) }))
+  const watch = !s.current ? [] : envelopes.map((c) => ({ c, left: leftIn(c, spent[c.id] ?? 0, month) }))
     .filter(({ c, left }) => c.budget > 0 && (left < 0 || (left < c.budget * 0.15 && s.daysLeft > 3 && data.txs.filter((t) => t.type === 'expense' && t.categoryId === c.id && monthOf(t.date) === month).length > 2)))
     .sort((a, b) => a.left / a.c.budget - b.left / b.c.budget)
   const income = s.income + s.expected
-  const noIncome = s.current && income === 0
-  const level = income > 0 && s.left > 0 ? s.left / income : 0
+  // Avec un reste du mois d'avant ou un prêt reçu, il y a déjà de l'argent à suivre.
+  const noIncome = s.current && income === 0 && s.carry === 0 && s.loans === 0 && s.fix === 0
+  const funds = income + Math.max(0, s.carry) + Math.max(0, s.loans) + Math.max(0, s.fix)
+  const level = funds > 0 && s.left > 0 ? Math.min(1, s.left / funds) : 0
   const amount = m(s.current ? Math.abs(s.left) : s.left)
-  const facts: [string, number, string][] = [
-    ['Revenus', income, tone(income)], ['Dépensé', s.spent, tone(-s.spent)],
-    s.current ? ['Factures à venir', s.bills, tone(-s.bills)] : ['Dépense par jour', Math.round(s.spent / daysInMonth(month)), tone(-s.spent)],
-    ['Mis de côté', s.putAside, ''],
-  ]
   const firstIncome = data.categories.find((c) => c.type === 'income')?.id
   // Une phrase sous le montant, quand elle apprend quelque chose.
   const note = s.current
     ? s.left > 0 ? `soit ${money(s.perDay, currency, { round: true })} par jour jusqu’à la fin du mois`
       : s.left < 0 ? (s.daysLeft > 1 ? `et le mois dure encore ${s.daysLeft} jours` : 'et c’est le dernier jour du mois') : ''
-    : s.left < 0 ? 'Tu as dépassé tes revenus' : income > 0 ? `soit ${Math.floor(level * 100)} % de tes revenus` : ''
+    : s.carry ? '' : s.left < 0 ? 'Tu as dépassé tes revenus' : income > 0 && !s.loans ? `soit ${Math.floor(level * 100)} % de tes revenus` : ''
 
   return (
     <>
@@ -259,6 +346,7 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
           <MonthNav month={month} setMonth={setMonth} compact />
           <a href="#reglages" aria-label="Ton profil" className={`ml-auto shrink-0 rounded-full lg:hidden ${s.current ? '' : 'max-[359px]:hidden'}`}><Avatar src={data.avatar} name={data.name} className="size-11 text-lg" /></a>
         </div>
+        {s.current && <Reminder onOpen={() => setDueOpen(true)} />}
         <div className={`grid gap-3 sm:gap-5 ${due.length ? 'lg:grid-cols-[minmax(0,1fr)_17rem]' : ''}`}>
           <div className="board-month relative overflow-hidden rounded-[1.75rem] sm:rounded-[2.25rem]">
             <MonthArt month={month} level={level} />
@@ -286,9 +374,9 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
               <ul>
                 {due.slice(0, 4).map((r) => (
                   <li key={r.id}>
-                    <span className="board-due-name truncate font-semibold">{r.note || data.categories.find((c) => c.id === r.categoryId)?.name}</span>
-                    <span className="board-due-date tnum text-soft">{shortDate(dayInMonth(month, r.day))}</span>
-                    <span className={`tnum text-right ${r.type === 'income' ? 'text-gain' : 'text-loss'}`}>{money(signed(r), currency, { sign: true })}</span>
+                    <span className="board-due-name truncate font-semibold">{r.name}</span>
+                    <span className="board-due-date tnum text-soft">{shortDate(r.date)}</span>
+                    <span className={`tnum text-right ${tone(r.amount)}`}>{money(r.amount, currency, { sign: true })}</span>
                   </li>
                 ))}
               </ul>
@@ -301,7 +389,7 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
             <ul className="grid gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
               {(allWatch ? watch : watch.slice(0, 3)).map(({ c, left }) => (
                 <li key={c.id}>
-                  <button className="flex w-full items-center gap-3 rounded-2xl bg-field p-1.5 pr-3 text-left" onClick={() => open({ kind: 'envelope', id: c.id, month })}>
+                  <button className="paper flex w-full items-center gap-3 rounded-2xl p-1.5 pr-3 text-left" onClick={() => open({ kind: 'envelope', id: c.id, month })}>
                     <span className="relative size-11 shrink-0 overflow-hidden rounded-xl"><LevelArt level={left / c.budget} scene={c.scene} tint={c.tint} /></span>
                     <span className="min-w-0 flex-1 leading-snug"><span className="block truncate font-semibold">{c.name}</span>
                       <span className="tnum block text-sm text-soft">{left < 0 ? <>{strong(`Dépassé de ${m(-left)}`, true)}</> : <>Plus que {strong(m(left))} sur {m(c.budget)}</>}</span></span>
@@ -313,12 +401,11 @@ export function Board({ month, setMonth, open }: { month: string; setMonth: (m: 
             {watch.length > 3 && !allWatch && <button className="btn -ml-4 text-sm underline underline-offset-4" onClick={() => setAllWatch(true)}>{watch.length > 4 ? `Voir les ${watch.length - 3} autres` : 'Voir l’autre'}</button>}
           </section>
         )}
-        {facts.some(([, v]) => v !== 0) && <dl className="board-facts mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 px-1 sm:mt-6 sm:grid-cols-4 sm:gap-x-5" style={{ '--n': Math.max(...facts.map(([, v]) => m(v).length)) } as CSSProperties}>
-          {facts.map(([k, v, color]) => <div key={k} className="min-w-0"><dt className="text-sm text-soft">{k}</dt><dd className={`tnum font-display leading-tight font-bold whitespace-nowrap ${color}`}>{m(v)}</dd></div>)}
-        </dl>}
+        <MonthAccount month={month} s={s} />
       </header>
       {dueOpen && due.length > 0 && <DueSheet month={month} onClose={() => setDueOpen(false)} />}
       <Hint many={data.txs.length > 20} />
+      {s.current && <LoanSection open={open} />}
       {canFilter && (
         <div role="group" aria-label="Choisir les épingles à voir" className="mb-4 flex gap-2 sm:mb-5">
           {FILTERS.map(([id, label]) => <button key={id} aria-pressed={shown === id} className={`btn px-4 ${shown === id ? 'bg-ink text-page' : 'btn-quiet'}`} onClick={() => setFilter(id)}>{label}</button>)}

@@ -1,4 +1,4 @@
-import { Archive, Camera, ChevronDown, Download, FileSpreadsheet, FolderOpen, History, Keyboard, Lock, Link2, MonitorSmartphone, Palette, Repeat, TriangleAlert, Upload, UserRound, type LucideIcon } from 'lucide-react'
+import { Archive, CalendarSync, Camera, ChevronDown, Download, FileSpreadsheet, FolderOpen, HandCoins, History, Keyboard, Lock, Link2, MonitorSmartphone, Palette, Repeat, TriangleAlert, Upload, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AvatarSheet, pickImage, type Picked } from '../components/AvatarSheet'
 import { PinSheet } from '../components/Pin'
@@ -11,6 +11,9 @@ import { dayLabel, iso, today } from '../lib/dates'
 import { backupIsOld, exportFile, isInstalled, lastBackup, noteBackup } from '../lib/files'
 import { CURRENCIES } from '../lib/format'
 import { clearPin, lockNow, useLock } from '../lib/lock'
+import { Band } from '../components/Band'
+import { CorrectButton } from '../components/Correct'
+import { allowErase, useErase } from '../lib/erase'
 import { useStore } from '../lib/store'
 import { previousCopies, syncAvailable, useSync, type PreviousCopy } from '../lib/sync'
 import { TINTS } from '../lib/tints'
@@ -41,7 +44,7 @@ function Block({ title, icon: Icon, tint, state, brief, start = false, children 
 
 /** Dernière étape avant de tout perdre : dit ce qui part, et propose la sauvegarde. */
 function WipeSheet({ linked, onBackup, onClose }: { linked: boolean; onBackup: () => Promise<boolean>; onClose: () => void }) {
-  const { txs, categories, goals } = useStore()
+  const { txs, categories, goals, loans } = useStore()
   const [saved, setSaved] = useState<'non' | 'oui' | 'echec'>('non')
   const [busy, setBusy] = useState(false)
   // Le second clic d'un double-clic ne ferme pas la fenêtre et n'efface rien.
@@ -57,13 +60,14 @@ function WipeSheet({ linked, onBackup, onClose }: { linked: boolean; onBackup: (
   return (
     <Sheet title="Tout effacer ?" onClose={close}>
       <div className="flex items-start gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-alert/12 text-alert"><TriangleAlert size={26} aria-hidden="true" /></span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-alert text-page"><TriangleAlert size={26} aria-hidden="true" /></span>
         <div className="min-w-0">
           <p>Tu vas perdre, sur cet appareil :</p>
           <ul className="mt-1.5 list-disc pl-5 font-semibold">
             <li>{count(txs.length, 'opération')}</li>
             <li>{count(categories.filter((c) => c.type === 'expense').length, 'budget')}</li>
             {goals.length > 0 && <li>{count(goals.length, 'envie')}</li>}
+            {!!loans?.length && <li>{count(loans.length, 'crédit')}</li>}
           </ul>
         </div>
       </div>
@@ -81,6 +85,7 @@ function WipeSheet({ linked, onBackup, onClose }: { linked: boolean; onBackup: (
 export function Settings() {
   const s = useStore()
   const { enabled } = useLock()
+  const erasable = useErase((x) => x.allowed)
   const linked = useSync((x) => x.linked && x.status !== 'stopped')
   const [pin, setPinMode] = useState<'create' | 'change' | 'remove' | null>(null)
   const [pending, setPending] = useState<{ id: string; data: Omit<Data, 'ready'> } | null>(null)
@@ -102,9 +107,9 @@ export function Settings() {
   const last = saves[0] && idFromFile(saves[0]).split('-save-')[1]
 
   const backup = async () => {
-    const { name, avatar, currency, theme, categories, txs, recurring, goals } = s
+    const { name, avatar, currency, theme, categories, txs, recurring, goals, loans, fixes, carry } = s
     const { id, file } = backupName(name)
-    const content = JSON.stringify({ app: 'epingle', version: 1, id, name, avatar, currency, theme, categories, txs, recurring, goals })
+    const content = JSON.stringify({ app: 'epingle', version: 1, id, name, avatar, currency, theme, categories, txs, recurring, goals, loans, fixes, carry })
     try {
       if (desktop) {
         const saved = await desktop.saveBackup(file, content)
@@ -141,7 +146,7 @@ export function Settings() {
 
   return (
     <div>
-      <h1 className="mb-6 text-4xl font-extrabold tracking-tight">Réglages</h1>
+      <Band scene="atelier" title="Réglages" />
       <div className="grid grid-cols-1 items-start gap-4 min-[1180px]:grid-cols-2 min-[1180px]:gap-5">
       <div className="grid min-w-0 grid-cols-1 gap-4 min-[1180px]:gap-5">
       <Block title="Ton profil" icon={UserRound} tint="rose" brief={s.name.trim() || 'Photo et prénom'}>
@@ -175,6 +180,16 @@ export function Settings() {
             </select>
           </Field>
         </div>
+      </Block>
+      <Block title="Reste du mois" icon={CalendarSync} tint="pistache" state={s.carry === false ? 'Chaque mois repart de zéro' : 'Ajouté au mois suivant'}>
+        <p className="mb-4 text-soft">{s.carry === false ? 'Ce qui n’est pas dépensé reste dans son mois.' : 'Ce que tu n’as pas dépensé s’ajoute au mois suivant, avec ton salaire. Un dépassement en est retiré.'}{linked && ' Ce choix vaut pour tous tes appareils reliés.'}</p>
+        <Segmented label="Reste du mois" value={s.carry === false ? 'non' : 'oui'} options={[['oui', 'Reporter'], ['non', 'Repartir de zéro']]} onChange={(v) => s.patch({ carry: v === 'non' ? false : undefined })} />
+        <p className="mt-5 mb-3 text-soft">Le reste affiché n’est pas le bon ? Indique l’argent que tu as vraiment.</p>
+        <CorrectButton />
+      </Block>
+      <Block title="Remboursements" icon={HandCoins} tint="orange" state={erasable ? 'Mode suppression activé' : 'Suppression bloquée'}>
+        <p className="mb-4 text-soft">{erasable ? 'Tu peux supprimer un remboursement de crédit déjà noté. Pense à bloquer de nouveau une fois la correction faite.' : 'Un remboursement noté, par toi ou par quelqu’un qui te rembourse, ne peut plus être supprimé.'}{linked && ' Ce choix vaut seulement pour cet appareil.'}</p>
+        <Segmented label="Suppression des remboursements" value={erasable ? 'oui' : 'non'} options={[['non', 'Bloquer'], ['oui', 'Autoriser']]} onChange={(v) => allowErase(v === 'oui')} />
       </Block>
       <Block title="Code d’accès" icon={Lock} tint="lilas" state={<><span aria-hidden="true" className={`mr-1.5 inline-block size-2.5 rounded-full ${enabled ? 'bg-in' : 'border-2 border-soft'}`} />{enabled ? 'Activé' : 'Désactivé'}</>}>
         <p className="mb-4 text-soft">{enabled ? 'Ton code est demandé à l’ouverture, après une minute en arrière-plan ou cinq minutes sans activité.' : 'Quatre chiffres demandés à l’ouverture, pour que personne ne lise tes comptes à ta place.'}{linked && ' C’est le même sur tous tes appareils reliés.'}</p>
@@ -284,9 +299,9 @@ export function Settings() {
       )}
       </div>
       </div>
-      <section className="mt-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 rounded-[1.75rem] border-2 border-alert/40 p-5 sm:p-6">
+      <section className="mt-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 rounded-[1.75rem] border-2 border-line p-5 sm:p-6">
         <div className="min-w-0"><h2 className="text-xl font-bold">Repartir de zéro</h2>
-        <p className="mt-1 text-soft">{linked ? 'Efface tout de cet appareil et le délie. Tes autres appareils reliés ne changent pas : l’un d’eux pourra te donner un code pour tout retrouver. Si c’est le seul relié, fais d’abord une sauvegarde.' : 'Efface tout de cet appareil : opérations, budgets et envies. Sans sauvegarde, tu ne pourras pas revenir en arrière.'}</p></div>
+        <p className="mt-1 text-soft">{linked ? 'Efface tout de cet appareil et le délie. Tes autres appareils reliés ne changent pas : l’un d’eux pourra te donner un code pour tout retrouver. Si c’est le seul relié, fais d’abord une sauvegarde.' : 'Efface tout de cet appareil : opérations, budgets, envies et crédits. Sans sauvegarde, tu ne pourras pas revenir en arrière.'}</p></div>
         <div className="max-sm:-ml-5"><button type="button" className="btn btn-danger" onClick={() => setWiping(true)}>Tout effacer</button></div>
         {wiping && <WipeSheet linked={linked} onBackup={backup} onClose={() => setWiping(false)} />}
       </section>
